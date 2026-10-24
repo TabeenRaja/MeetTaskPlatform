@@ -26,10 +26,17 @@ export default function Review() {
   const [busy, setBusy] = useState(false)
   const [dlg, setDlg] = useState(null)
   const [reason, setReason] = useState('')
+  const [originalTranscript, setOriginalTranscript] = useState('')
 
   const load = useCallback(async () => {
     try {
-      const [mm, oo] = await Promise.all([api.get(`/meetings/${id}/`), api.get(`/meetings/${id}/output/`)])
+      const [mm, oo, tt] = await Promise.all([
+  api.get(`/meetings/${id}/`),
+  api.get(`/meetings/${id}/output/`),
+  api.get(`/meetings/${id}/transcript/`)
+])
+
+setOriginalTranscript(tt.data.original || '')
       setM(mm.data)
       setOut(oo.data || null)
       setD(oo.data ? toDraft(oo.data) : null)
@@ -137,7 +144,18 @@ export default function Review() {
       )}
       <ErrorBox msg={err} />
       <Notice msg={msg} />
+      <Card title="Original transcript — Manager reference">
+  <p className="mb-3 text-xs text-slate-500">
+    This is the original, unmasked transcript.
+    Use it to verify AI-generated details before approving tasks.
+  </p>
 
+  <div className="max-h-72 overflow-y-auto rounded-lg bg-slate-50 p-4">
+    <pre className="whitespace-pre-wrap break-words text-sm text-slate-700">
+      {originalTranscript || 'No original transcript available.'}
+    </pre>
+  </div>
+</Card>
       <Card title="Summary">
         <textarea className={areaCls} rows={3} disabled={!editable} value={d.summary} onChange={(e) => setD({ ...d, summary: e.target.value })} />
       </Card>
