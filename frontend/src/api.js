@@ -6,6 +6,8 @@ export const api = axios.create({ baseURL: API })
 api.interceptors.request.use((cfg) => {
   const t = localStorage.getItem('access')
   if (t) cfg.headers.Authorization = `Bearer ${t}`
+  const teamId = sessionStorage.getItem('teamId')
+  if (teamId) cfg.headers['X-Team-Id'] = teamId
   return cfg
 })
 

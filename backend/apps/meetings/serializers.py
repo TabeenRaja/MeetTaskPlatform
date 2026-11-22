@@ -2,7 +2,8 @@ from datetime import date, timedelta
 from django.utils import timezone
 from pydantic import ValidationError as PydanticError
 from rest_framework import serializers
-from apps.accounts.models import User
+from apps.accounts.models import TeamMembership, User
+from apps.accounts.team_context import get_team_membership
 from .models import AIOutput, Meeting, MeetingParticipant
 from .services import progress as live_progress
 from .services.ai import ActionItemSchema
@@ -21,13 +22,21 @@ def sync_participants(meeting, users):
 
 class MeetingSerializer(serializers.ModelSerializer):
     participant_ids = serializers.PrimaryKeyRelatedField(
-        many=True, write_only=True, queryset=User.objects.filter(role="EMPLOYEE", is_active=True))
+        many=True, write_only=True, queryset=User.objects.filter(is_active=True))
     participants = serializers.SerializerMethodField()
     manager_name = serializers.CharField(source="manager.display_name", read_only=True)
+    owner = serializers.SerializerMethodField()
     has_audio = serializers.SerializerMethodField()
     project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all(), required=False, allow_null=True)
     project_name = serializers.CharField(source="project.name", default=None, read_only=True)
     progress = serializers.SerializerMethodField()
+
+    def validate_participant_ids(self, users):
+        mem = get_team_membership(self.context["request"])
+        allowed = set(TeamMembership.objects.filter(team=mem.team).values_list("user_id", flat=True))
+        if any(u.id not in allowed for u in users):
+            raise serializers.ValidationError("Participants must be members of this team.")
+        return users
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -63,19 +72,20 @@ class MeetingSerializer(serializers.ModelSerializer):
         return live_progress.get(m.id) if m.status == "PROCESSING" else None
 
     def validate_project(self, p):
-        if p and p.manager_id != self.context["request"].user.id:
-            raise serializers.ValidationError("Choose one of your own projects.")
+        if p and p.team_id != get_team_membership(self.context["request"]).team_id:
+            raise serializers.ValidationError("Choose a project from this team.")
         return p
     
     class Meta:
         model = Meeting
         fields = ["id", "title", "description", "scheduled_at", "meeting_mode", "location", "started_at", "is_confidential", "project", "project_name","status",
-                  "processing_error", "processing_cancel_requested", "manager_name", "participant_ids", "participants",
+                  "processing_error", "processing_cancel_requested", "manager_name", "owner", "participant_ids", "participants",
                   "has_audio", "created_at", "progress"]
         read_only_fields = ["status", "processing_error", "processing_cancel_requested", "started_at"]
 
     def get_participants(self, m):
-        is_manager = self.context["request"].user.role == "MANAGER"
+        req = self.context["request"]
+        is_manager = m.manager_id == req.user.id or get_team_membership(req).role == "LEAD"
         out = []
         for l in m.links.select_related("user"):
             d = {"id": l.user_id, "name": l.user.display_name}
@@ -83,6 +93,10 @@ class MeetingSerializer(serializers.ModelSerializer):
                 d["pseudonym"] = l.pseudonym  # identity mapping is manager-only
             out.append(d)
         return out
+
+    def get_owner(self, m):
+        """The meeting owner can own tasks (said as "I will…") even when not listed as a participant."""
+        return {"id": m.manager_id, "name": m.manager.display_name}
 
     def get_has_audio(self, m):
         return bool(m.audio)
@@ -117,6 +131,7 @@ class OutputSerializer(serializers.ModelSerializer):
    
     def validate_action_items(self, items):
         valid = set(self.instance.meeting.links.values_list("user_id", flat=True))
+        valid.add(self.instance.meeting.manager_id)   # the meeting owner may own tasks said as "I will…"
         out = []
         for i, it in enumerate(items, 1):
             try:
@@ -151,6 +166,8 @@ class OutputSerializer(serializers.ModelSerializer):
             link.user_id: link.user
             for link in instance.meeting.links.select_related("user")
         }
+        owner = instance.meeting.manager
+        participants.setdefault(owner.id, owner)   # the meeting owner may own tasks even if not listed as a participant
 
         # Add employee names to the API response.
         for item in data.get("action_items", []):

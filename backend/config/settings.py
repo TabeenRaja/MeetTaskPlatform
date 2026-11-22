@@ -120,6 +120,11 @@ ALLOWED_AUDIO_EXT = {
 MAX_PROOF_MB = int(os.getenv("MAX_PROOF_MB", "20"))
 MAX_PROOF_FILES = int(os.getenv("MAX_PROOF_FILES", "10"))
 
+# Workload warning: shown to a manager when they assign more work to someone who is already busy.
+WORKLOAD_MAX_OPEN = int(os.getenv("WORKLOAD_MAX_OPEN", "4"))          # warn above this many open tasks
+WORKLOAD_MAX_OVERDUE = int(os.getenv("WORKLOAD_MAX_OVERDUE", "2"))    # warn above this many overdue tasks
+WORKLOAD_DUE_SOON_DAYS = int(os.getenv("WORKLOAD_DUE_SOON_DAYS", "3"))
+
 ALLOWED_PROOF_EXT = {
     ".pdf",
     ".doc",
@@ -143,15 +148,17 @@ TRANSCRIBER = os.getenv("TRANSCRIBER", "dev")
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "base")
 
 AI_ADAPTER = os.getenv("AI_ADAPTER", "mock")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "")
 
+from corsheaders.defaults import default_headers
+CORS_ALLOW_HEADERS = list(default_headers) + ["x-team-id"]
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "smtp.gmail.com"
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = "tayquanraja@gmail.com"
+EMAIL_HOST_USER = "waseemsara212@gmail.com"
 EMAIL_HOST_PASSWORD = "wlvr ehzf vyih jrcs"
 DEFAULT_FROM_EMAIL = "MeetTask <tayquanraja@gmail.com>"
 FRONTEND_URL = "http://localhost:5173"
+# while developing, print emails (and the invite link) in the terminal instead of sending them:
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

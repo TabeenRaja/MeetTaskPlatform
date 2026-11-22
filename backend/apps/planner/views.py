@@ -4,7 +4,9 @@ from rest_framework import viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from apps.accounts.permissions import IsMember
+from django.db.models import Q
+from rest_framework.permissions import IsAuthenticated
+from apps.accounts.team_context import IsTeamMember, get_team_membership
 from apps.meetings.models import Meeting
 from apps.tasks.models import Task
 from .models import Todo
@@ -14,7 +16,7 @@ from .serializers import TodoSerializer
 class TodoViewSet(viewsets.ModelViewSet):
     """Personal to-do list. Managers and employees only; each user sees only their own."""
     serializer_class = TodoSerializer
-    permission_classes = [IsMember]
+    permission_classes = [IsAuthenticated]
     pagination_class = None
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
@@ -34,7 +36,7 @@ class TodoViewSet(viewsets.ModelViewSet):
 
 class CalendarView(APIView):
     """Meetings, task deadlines and personal to-dos between ?start= and ?end= (YYYY-MM-DD)."""
-    permission_classes = [IsMember]
+    permission_classes = [IsTeamMember]
 
     def get(self, request):
         try:
@@ -45,8 +47,12 @@ class CalendarView(APIView):
         if end < start or (end - start).days > 62:
             raise ValidationError("Invalid date range.")
         u = request.user
-        mq = Meeting.objects.filter(manager=u) if u.role == "MANAGER" else Meeting.objects.filter(participants=u)
-        tq = Task.objects.for_manager(u) if u.role == "MANAGER" else Task.objects.filter(assignee=u)
+        mem = get_team_membership(request)
+        mq = Meeting.objects.filter(team=mem.team)
+        tq = Task.objects.for_team(mem.team)
+        if mem.role != "LEAD":
+            mq = mq.filter(Q(manager=u) | Q(participants=u))
+            tq = tq.filter(assignee=u)
         out = []
         for m in mq.filter(scheduled_at__date__gte=start, scheduled_at__date__lte=end).distinct():
             local = timezone.localtime(m.scheduled_at)

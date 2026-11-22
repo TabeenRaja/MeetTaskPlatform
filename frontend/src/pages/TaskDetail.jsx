@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, errMsg } from '../api'
 import { useAuth } from '../auth'
 import { Badge, Btn, Card, ErrorBox, Loading, Notice, inputCls } from '../components/ui'
+import WorkloadHint, { optionLabel, useWorkload } from '../components/Workload'
 import ProofSection from '../components/ProofPanel'
 import { fmtDateTime, fmtDay, timeAgo } from '../utils'
 
@@ -49,6 +50,7 @@ export default function TaskDetail() {
   }, [id, isMgr])
 
   useEffect(() => { load() }, [load])
+  const wl = useWorkload(people.map((p) => p.id))
 
   const patch = async (body, okMsg) => {
     setBusy(true)
@@ -162,8 +164,9 @@ export default function TaskDetail() {
                 <div>
                   <label className="mb-1 block text-sm text-slate-600">Assignee</label>
                   <select className={inputCls} value={f.assignee} onChange={(e) => setF({ ...f, assignee: e.target.value })}>
-                    {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {people.map((p) => <option key={p.id} value={p.id}>{optionLabel(wl, p)}</option>)}
                   </select>
+                  <WorkloadHint data={wl} userId={f.assignee} people={people} extra={Number(f.assignee) !== t.assignee ? 1 : 0} />
                 </div>
                 <div>
                   <label className="mb-1 block text-sm text-slate-600">Deadline</label>

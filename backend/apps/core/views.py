@@ -10,6 +10,7 @@ from apps.accounts.permissions import IsAdmin
 from apps.meetings.models import Meeting
 from apps.tasks.models import Task
 from .models import AuditLog, Notification
+from apps.accounts.team_context import get_team_membership
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -52,10 +53,11 @@ class AuditLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 class DashboardView(APIView):
     def get(self, request):
         u, today = request.user, timezone.localdate()
+        mem = get_team_membership(request)
         active = ["PENDING", "IN_PROGRESS"]
-        if u.role == "MANAGER":
-            t = Task.objects.for_manager(u)
-            m = Meeting.objects.filter(manager=u)
+        if mem.role == "LEAD":
+            t = Task.objects.for_team(mem.team)
+            m = Meeting.objects.filter(team=mem.team)
             return Response({
                 "total_meetings": m.count(),
                 "awaiting_review": m.filter(status="PENDING_REVIEW").count(),
@@ -65,23 +67,13 @@ class DashboardView(APIView):
                 "completed_tasks": t.filter(status="DONE").count(),
                 "overdue_tasks": t.filter(status__in=active, deadline__lt=today).count(),
             })
-        if u.role == "EMPLOYEE":
-            t = Task.objects.filter(assignee=u)
-            return Response({
-                "assigned_tasks": t.count(),
-                "upcoming_deadlines": t.filter(status__in=active, deadline__gte=today,
-                                               deadline__lte=today + timedelta(days=7)).count(),
-                "in_progress": t.filter(status="IN_PROGRESS").count(),
-                "in_review": t.filter(status="IN_REVIEW").count(),
-                "completed_tasks": t.filter(status="DONE").count(),
-                "overdue_tasks": t.filter(status__in=active, deadline__lt=today).count(),
-            })
-        if u.role == "ADMIN":
-            return Response({
-                "users": dict(User.objects.order_by().values_list("role").annotate(c=Count("id"))),
-                "active_users": User.objects.filter(is_active=True).count(),
-                "meetings": dict(Meeting.objects.order_by().values_list("status").annotate(c=Count("id"))),
-                "tasks": dict(Task.objects.order_by().values_list("status").annotate(c=Count("id"))),
-                "recent_audit": AuditSerializer(AuditLog.objects.select_related("actor")[:10], many=True).data,
-            })
-        return Response({})
+        t = Task.objects.for_team(mem.team).filter(assignee=u)
+        return Response({
+            "assigned_tasks": t.count(),
+            "upcoming_deadlines": t.filter(status__in=active, deadline__gte=today,
+                                           deadline__lte=today + timedelta(days=7)).count(),
+            "in_progress": t.filter(status="IN_PROGRESS").count(),
+            "in_review": t.filter(status="IN_REVIEW").count(),
+            "completed_tasks": t.filter(status="DONE").count(),
+            "overdue_tasks": t.filter(status__in=active, deadline__lt=today).count(),
+        })

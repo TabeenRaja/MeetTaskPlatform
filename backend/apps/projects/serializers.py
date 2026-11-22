@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from apps.tasks.serializers import TaskSerializer
 from .models import BacklogItem, Project
+from apps.accounts.team_context import get_team_membership
 
 
 def _unassigned(p):
@@ -65,11 +66,11 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     def validate_name(self, v):
         v = v.strip()
-        qs = Project.objects.filter(manager=self.context["request"].user, name__iexact=v)
+        qs = Project.objects.filter(team=get_team_membership(self.context["request"]).team, name__iexact=v)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise serializers.ValidationError("You already have a project with this name.")
+            raise serializers.ValidationError("You already have a team with this name.")
         return v
 
     def get_stats(self, p):

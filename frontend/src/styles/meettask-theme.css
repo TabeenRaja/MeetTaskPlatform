@@ -1,0 +1,80 @@
+/* MeetTask violet + navy theme. Scoped to auth and app shell; does not override backend or Tailwind configuration. */
+.mt-auth{font-family:inherit;color:#28243e;background:#fbfafb}
+.mt-auth-visual{background:radial-gradient(ellipse at 95% 66%,rgba(113,100,189,.22),transparent 51%),linear-gradient(135deg,#172238 0%,#23243E 72%,#27243F 100%)}
+.mt-auth-visual:before{content:"";position:absolute;width:780px;height:780px;right:-520px;top:14%;border:1px solid rgba(194,184,255,.12);border-radius:50%;pointer-events:none;box-shadow:0 0 0 120px rgba(188,173,249,.025),0 0 0 240px rgba(188,173,249,.018)}
+.mt-auth-kicker{font:700 10px/1.5 ui-monospace,monospace;letter-spacing:.24em;color:#B4A7D1}
+.mt-auth-headline{font-size:clamp(44px,4.6vw,78px);animation:mt-fade-up .8s ease both}
+.mt-auth-animation{animation:mt-fade-up .85s .18s ease both}
+.mt-auth-formside{background:radial-gradient(ellipse at 98% 1%,#F3EFFD,transparent 52%),#FBFAFD}
+.mt-auth-form-header{border-bottom:1px solid #EDE9F4}
+.mt-auth-form-content{animation:mt-fade-up .7s .1s ease both}
+.mt-auth-eyebrow{font-size:10px;font-weight:800;letter-spacing:.18em;color:#6F60DE}
+.mt-auth-label{display:block;margin-bottom:9px;font-size:13px;font-weight:700;color:#403A57}
+.mt-auth-input{display:block;width:100%;height:53px;padding:0 16px;border-radius:13px;border:1px solid #DFDBEA;background:#fff;color:#292542;font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s,transform .2s}
+.mt-auth-input:focus{border-color:#7867E9;box-shadow:0 0 0 4px rgba(118,103,229,.12)}
+.mt-auth-input::placeholder{color:#A49EB5}
+.mt-password-toggle{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#877E9C;padding:5px;border-radius:8px}
+.mt-password-toggle:hover{color:#6654D9;background:#F3F0FD}
+.mt-auth-submit{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;padding:12px 20px;border-radius:13px;background:linear-gradient(105deg,#6354DB,#7C6AEC);color:#fff;font-size:14px;font-weight:800;box-shadow:0 10px 24px rgba(98,79,209,.17);transition:transform .24s,box-shadow .24s,filter .24s}
+.mt-auth-submit:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 16px 30px rgba(98,79,209,.26);filter:saturate(1.07)}
+.mt-auth-submit:disabled{opacity:.65;cursor:not-allowed}
+.mt-nav-link{color:#6554D9;transition:color .2s}.mt-nav-link:hover{color:#4435AD;text-decoration:underline}
+.mt-nav-pill{display:inline-flex;align-items:center;gap:7px;border-radius:12px;padding:10px 14px;background:#6755DD;color:white;box-shadow:0 7px 20px #6452dc28;transition:transform .2s}.mt-nav-pill:hover{transform:translateY(-2px)}
+.mt-auth-error{padding:13px 15px;border:1px solid #F3C8CF;background:#FFF2F3;color:#A63245;border-radius:12px;font-size:13px}
+.mt-auth-success{padding:24px;background:#F1EEFE;border:1px solid #E3DCFE;border-radius:18px}
+.mt-auth-note{padding:15px;border:1px solid #E8E3F5;border-radius:14px;background:#FFF;font-size:12px;line-height:1.7;color:#77728A}
+.mt-auth-note p{margin:0}.mt-auth-foot{border-top:1px solid #F0EDF5}
+.mt-shell{--mt-purple:#6756DD;--mt-ink:#25233F;--mt-bg:#FAF9FB;background:var(--mt-bg);color:var(--mt-ink)}
+.mt-shell-sidebar{background:linear-gradient(165deg,#1A243B,#26243F 88%)!important}
+.mt-shell-sidebar .mt-shell-active{background:rgba(149,129,242,.15);box-shadow:inset 3px 0 #A79CFA}
+.mt-shell-header{background:rgba(255,255,255,.91);border-color:#E9E5F0;backdrop-filter:blur(20px)}
+.mt-shell-footer{background:#fff;border-top:1px solid #ECE9F3}
+.mt-shell a:focus-visible,.mt-shell button:focus-visible,.mt-auth a:focus-visible,.mt-auth button:focus-visible{outline:2px solid #8772F1;outline-offset:3px}
+@keyframes mt-fade-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.mt-auth *, .mt-auth *:before, .mt-auth *:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* ---------- Shared header / footer (landing, auth, app) ---------- */
+.mt-site-header{position:sticky;top:0;z-index:30;height:72px;background:rgba(255,255,255,.9);border-bottom:1px solid #E9E5F0;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.mt-site-header-inner{height:100%;width:min(1220px,calc(100% - 48px));margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.mt-site-nav{display:flex;align-items:center;gap:30px;font-size:13px;font-weight:700;color:#5F5A76}
+.mt-site-nav a{transition:color .2s}.mt-site-nav a:hover{color:#6554D9}
+.mt-site-actions{display:flex;align-items:center;gap:18px;font-size:13px;font-weight:800}
+.mt-site-footer{border-top:1px solid #E9E5F0;background:#fff;color:#8B879C;font-size:12px}
+.mt-site-footer-inner{width:min(1220px,calc(100% - 48px));margin:0 auto;padding:20px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.mt-site-footer-inner p{margin:0}
+.mt-site-footer-lg .mt-site-footer-inner{padding:34px 0}
+.mt-app-footer{width:100%;max-width:1320px;padding:18px 40px}
+@media(max-width:860px){.mt-site-nav{display:none}.mt-app-footer{padding:16px 24px}}
+/* Sidebar: one accent indicator instead of two */
+.mt-shell-sidebar .mt-shell-active{background:rgba(149,129,242,.16);box-shadow:none}
+.mt-shell-header{background:rgba(255,255,255,.9);border-color:#E9E5F0}
+
+
+/* ===== Navy-blue theme ===== */
+.mt-auth-visual{background:radial-gradient(ellipse at 95% 66%,rgba(60,120,190,.22),transparent 52%),linear-gradient(135deg,#14203A 0%,#19294A 72%,#1D3158 100%)}
+.mt-auth-visual:before{border-color:rgba(150,190,235,.13);box-shadow:0 0 0 120px rgba(120,170,230,.025),0 0 0 240px rgba(120,170,230,.018)}
+.mt-auth-kicker{color:#8FB3D9}
+.mt-auth-formside{background:radial-gradient(ellipse at 98% 1%,#EAF1F9,transparent 52%),#FAFBFD}
+.mt-auth-eyebrow{color:#1F5C99}
+.mt-auth-input:focus{border-color:#1F5C99;box-shadow:0 0 0 4px rgba(31,92,153,.13)}
+.mt-password-toggle:hover{color:#1F5C99;background:#EAF1F9}
+.mt-auth-submit{background:#1F5C99;box-shadow:0 10px 24px rgba(31,92,153,.2)}
+.mt-auth-submit:not(:disabled):hover{background:#174B7E;box-shadow:0 16px 30px rgba(31,92,153,.28);filter:none}
+.mt-nav-link{color:#1F5C99}.mt-nav-link:hover{color:#174B7E}
+.mt-nav-pill{background:#1F5C99;color:#fff;box-shadow:0 7px 20px rgba(31,92,153,.2)}
+.mt-auth-success{background:#EAF1F9;border-color:#D6E4F3}
+.mt-auth-note{border-color:#E1E9F2}
+.mt-site-nav a:hover{color:#1F5C99}
+.mt-shell-sidebar{background:linear-gradient(180deg,#14203A,#192A49)!important}
+.mt-shell-sidebar .mt-shell-active{background:rgba(111,164,214,.16);box-shadow:none}
+.mt-shell a:focus-visible,.mt-shell button:focus-visible,.mt-auth a:focus-visible,.mt-auth button:focus-visible{outline-color:#6FA4D6}
+
+
+/* Final blue-auth polish: presentation only; does not affect API behavior. */
+.mt-auth .mt-auth-headline span{color:#B8D8F7!important}
+.mt-auth .mt-auth-visual{background:radial-gradient(ellipse at 92% 65%,rgba(44,123,206,.22),transparent 54%),linear-gradient(135deg,#14203A,#172949 72%,#203B64 100%)}
+.mt-auth .mt-auth-formside{background:radial-gradient(ellipse at 97% 1%,rgba(231,240,251,.8),transparent 56%),#FAFBFD}
+.mt-auth .mt-nav-pill,.mt-auth .mt-auth-submit{background:#205C99!important;color:#fff!important}
+.mt-auth .mt-nav-pill:hover,.mt-auth .mt-auth-submit:not(:disabled):hover{background:#174B7E!important}
+.mt-auth .mt-auth-eyebrow,.mt-auth .mt-nav-link{color:#205C99}
+.mt-auth .mt-auth-input:focus{border-color:#205C99;box-shadow:0 0 0 4px rgba(32,92,153,.12)}
+.mt-auth .mt-auth-note svg{color:#205C99}

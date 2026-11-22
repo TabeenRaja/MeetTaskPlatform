@@ -5,14 +5,13 @@ from apps.core.services import audit, notify
 from apps.tasks.models import Task, TaskEvent
 
 
-def resolve_assignee(val):
+def resolve_assignee(val, team):
     if val in (None, ""):
         return None
     try:
-        return User.objects.get(pk=int(val), role="EMPLOYEE", is_active=True)
+        return User.objects.get(pk=int(val), is_active=True, team_memberships__team=team)
     except (User.DoesNotExist, ValueError, TypeError):
-        raise ValidationError({"assignee_id": "Choose an active employee."})
-
+        raise ValidationError({"assignee_id": "Choose an active member of this team."})
 
 def sync_task(item, assignee, actor):
     """Create the task on first assignment, or push edits and reassignment to the existing task."""

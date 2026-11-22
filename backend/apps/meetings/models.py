@@ -3,7 +3,7 @@ from django.core.files.storage import FileSystemStorage
 from django.db import models
 
 private_storage = FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT, base_url=None)
-
+team = models.ForeignKey("accounts.Team", null=True, blank=True, on_delete=models.CASCADE, related_name="meetings")
 
 class Meeting(models.Model):
     class Status(models.TextChoices):
@@ -12,6 +12,7 @@ class Meeting(models.Model):
         CANCELLED = "CANCELLED"
         IN_PROGRESS = "IN_PROGRESS"
         PROCESSING = "PROCESSING"
+        NORMALIZED = "NORMALIZED", "Normalized"
         PENDING_REVIEW = "PENDING_REVIEW"
         APPROVED = "APPROVED"
         REJECTED = "REJECTED"
@@ -33,6 +34,7 @@ class Meeting(models.Model):
     processing_error = models.CharField(max_length=300, blank=True)
     processing_cancel_requested = models.BooleanField(default=False)
     manager = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="managed_meetings")
+    team = models.ForeignKey("accounts.Team", null=True, blank=True, on_delete=models.CASCADE, related_name="meetings")
     project = models.ForeignKey("projects.Project", null=True, blank=True, on_delete=models.SET_NULL, related_name="meetings")
     participants = models.ManyToManyField(settings.AUTH_USER_MODEL, through="MeetingParticipant", related_name="meetings")
     audio = models.FileField(storage=private_storage, upload_to="audio/", null=True, blank=True)
@@ -57,7 +59,9 @@ class MeetingParticipant(models.Model):
 class Transcript(models.Model):
     meeting = models.OneToOneField(Meeting, on_delete=models.CASCADE, related_name="transcript")
     original_text = models.TextField()      # restricted: manager only
-    sanitized_text = models.TextField()     # what Gemini receives
+    sanitized_text = models.TextField(blank=True, default="")  # legacy only; no masking
+    normalized_text = models.TextField(blank=True, default="")
+    sentences = models.JSONField(default=list, blank=True)
     source = models.CharField(max_length=20)  # whisper | dev_adapter
     created_at = models.DateTimeField(auto_now=True)
 

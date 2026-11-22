@@ -1,17 +1,28 @@
+
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
   useLocation,
+  Outlet,
 } from "react-router-dom";
+import Home from "./pages/Home";
 import { AuthProvider, useAuth } from "./auth";
+import { can } from "./access";
+import InviteAccept from "./pages/InviteAccept";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
+
 import Analytics from "./pages/Analytics";
 import Audit from "./pages/Audit";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
+import Signup from "./pages/signup";
+import TeamsHome from "./pages/TeamsHome";
+import MyTeams from "./pages/MyTeams";
+import PersonalPlanner from "./pages/PersonalPlanner";
+import TeamMembers from "./pages/TeamMembers";
 import MeetingDetail from "./pages/MeetingDetail";
 import MeetingNew from "./pages/MeetingNew";
 import Meetings from "./pages/Meetings";
@@ -25,26 +36,51 @@ import TaskDetail from "./pages/TaskDetail";
 import Tasks from "./pages/Tasks";
 import Users from "./pages/Users";
 import UserForm from "./pages/Userform";
+import Roles from "./pages/Roles";
+import RoleForm from "./pages/RoleForm";
 import ChangePassword from "./pages/Changepassword";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 
+// Authentication guard
 function Guard({ children }) {
   const { user, loading } = useAuth();
   const loc = useLocation();
+
   if (loading) return <Loading />;
-  if (!user) return <Navigate to="/login" replace />;
-  // Users with a temporary password must set a new one before using the app
-  if (user.must_change_password && loc.pathname !== "/change-password") {
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (
+    user.must_change_password &&
+    loc.pathname !== "/change-password"
+  ) {
     return <Navigate to="/change-password" replace />;
   }
+
   return children;
 }
 
-// UX only. The backend enforces the real permissions.
-function Role({ allow, children }) {
+// Team workspace guard
+function RequireTeam({ children }) {
+  const { user, team } = useAuth();
+
+  if (user.role === "ADMIN") return children;
+
+  return team ? children : <Navigate to="/teams" replace />;
+}
+
+// Existing role and permission checks
+function Role({ allow, perm, children }) {
   const { user } = useAuth();
-  return allow.includes(user.role) ? children : <Navigate to="/" replace />;
+
+  const ok = perm
+    ? user.role !== "ADMIN" && can(user, perm)
+    : allow.includes(user.role);
+
+  return ok ? children : <Navigate to="/" replace />;
 }
 
 const WORK = ["MANAGER", "EMPLOYEE"];
@@ -54,14 +90,26 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          {/* Public routes */}
+          <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/signup" element={<Signup />} />
+
+          <Route
+            path="/invite/:token"
+            element={<InviteAccept />}
+          />
+
+          <Route
+            path="/forgot-password"
+            element={<ForgotPassword />}
+          />
+
           <Route
             path="/reset-password/:uid/:token"
             element={<ResetPassword />}
           />
 
-          {/* Full-screen page (no sidebar), but still requires sign-in */}
           <Route
             path="/change-password"
             element={
@@ -71,6 +119,7 @@ export default function App() {
             }
           />
 
+          {/* Main authenticated layout */}
           <Route
             element={
               <Guard>
@@ -78,89 +127,159 @@ export default function App() {
               </Guard>
             }
           >
-            <Route index element={<Dashboard />} />
+            {/* PERSONAL WORKSPACE */}
+
+            {/* Home */}
+            <Route path="home" element={<TeamsHome />} />
+
+            {/* My Teams - dedicated team listing */}
             <Route
-              path="meetings"
-              element={
-                <Role allow={WORK}>
-                  <Meetings />
-                </Role>
-              }
+              path="teams"
+              element={<MyTeams />}
             />
+
+            {/* Personal Planner */}
             <Route
-              path="meetings/new"
-              element={
-                <Role allow={["MANAGER"]}>
-                  <MeetingNew />
-                </Role>
-              }
+              path="personal-planner"
+              element={<PersonalPlanner />}
             />
+
+            {/* Profile and notifications */}
             <Route
-              path="meetings/:id"
-              element={
-                <Role allow={WORK}>
-                  <MeetingDetail />
-                </Role>
-              }
+              path="profile"
+              element={<Profile />}
             />
+
             <Route
-              path="meetings/:id/review"
-              element={
-                <Role allow={["MANAGER"]}>
-                  <Review />
-                </Role>
-              }
+              path="notifications"
+              element={<Notifications />}
             />
+
+            {/* TEAM WORKSPACE */}
             <Route
-              path="tasks"
               element={
-                <Role allow={WORK}>
-                  <Tasks />
-                </Role>
+                <RequireTeam>
+                  <Outlet />
+                </RequireTeam>
               }
-            />
-            <Route
-              path="tasks/:id"
-              element={
-                <Role allow={WORK}>
-                  <TaskDetail />
-                </Role>
-              }
-            />
-            <Route
-              path="projects"
-              element={
-                <Role allow={["MANAGER"]}>
-                  <Projects />
-                </Role>
-              }
-            />
-            <Route
-              path="projects/:id"
-              element={
-                <Role allow={["MANAGER"]}>
-                  <ProjectDetail />
-                </Role>
-              }
-            />
-            <Route
-              path="planner"
-              element={
-                <Role allow={WORK}>
-                  <Planner />
-                </Role>
-              }
-            />
-            <Route
-              path="analytics"
-              element={
-                <Role allow={["MANAGER"]}>
-                  <Analytics />
-                </Role>
-              }
-            />
-            <Route path="notifications" element={<Notifications />} />
-            <Route path="profile" element={<Profile />} />
+            >
+              <Route
+                path="dashboard"
+                element={<Dashboard />}
+              />
+
+              <Route
+                path="team-members"
+                element={<TeamMembers />}
+              />
+
+              <Route
+                path="meetings"
+                element={
+                  <Role allow={WORK}>
+                    <Meetings />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="meetings/new"
+                element={
+                  <Role
+                    allow={["MANAGER"]}
+                    perm="meetings.create"
+                  >
+                    <MeetingNew />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="meetings/:id"
+                element={
+                  <Role allow={WORK}>
+                    <MeetingDetail />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="meetings/:id/review"
+                element={
+                  <Role
+                    allow={["MANAGER"]}
+                    perm="meetings.review"
+                  >
+                    <Review />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="tasks"
+                element={
+                  <Role allow={WORK}>
+                    <Tasks />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="tasks/:id"
+                element={
+                  <Role allow={WORK}>
+                    <TaskDetail />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="projects"
+                element={
+                  <Role
+                    allow={["MANAGER"]}
+                    perm="projects.manage"
+                  >
+                    <Projects />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="projects/:id"
+                element={
+                  <Role
+                    allow={["MANAGER"]}
+                    perm="projects.manage"
+                  >
+                    <ProjectDetail />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="planner"
+                element={
+                  <Role allow={WORK}>
+                    <Planner />
+                  </Role>
+                }
+              />
+
+              <Route
+                path="analytics"
+                element={
+                  <Role
+                    allow={["MANAGER"]}
+                    perm="analytics.view"
+                  >
+                    <Analytics />
+                  </Role>
+                }
+              />
+            </Route>
+
+            {/* EXISTING ADMIN ROUTES */}
             <Route
               path="users"
               element={
@@ -169,6 +288,7 @@ export default function App() {
                 </Role>
               }
             />
+
             <Route
               path="users/new"
               element={
@@ -177,6 +297,7 @@ export default function App() {
                 </Role>
               }
             />
+
             <Route
               path="users/:id/edit"
               element={
@@ -185,6 +306,34 @@ export default function App() {
                 </Role>
               }
             />
+
+            <Route
+              path="roles"
+              element={
+                <Role allow={["ADMIN"]}>
+                  <Roles />
+                </Role>
+              }
+            />
+
+            <Route
+              path="roles/new"
+              element={
+                <Role allow={["ADMIN"]}>
+                  <RoleForm />
+                </Role>
+              }
+            />
+
+            <Route
+              path="roles/:id/edit"
+              element={
+                <Role allow={["ADMIN"]}>
+                  <RoleForm />
+                </Role>
+              }
+            />
+
             <Route
               path="audit"
               element={
@@ -193,7 +342,12 @@ export default function App() {
                 </Role>
               }
             />
-            <Route path="*" element={<Navigate to="/" replace />} />
+
+            {/* Fallback */}
+            <Route
+              path="*"
+              element={<Navigate to="/" replace />}
+            />
           </Route>
         </Routes>
       </AuthProvider>

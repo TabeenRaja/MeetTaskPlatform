@@ -1,3 +1,4 @@
+import "../styles/meettask-workspaces.css";
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Plus, Trash2 } from 'lucide-react'
@@ -6,10 +7,16 @@ import { Badge, Btn, Card, Empty, ErrorBox, Loading, inputCls } from '../compone
 import { fmtDay, isoDate } from '../utils'
 
 const KIND = {
-  meeting: 'bg-brand-soft text-brand',
+  meeting: 'bg-brand-soft text-[#205F99]',
   task: 'bg-amber-50 text-amber-800',
   todo: 'bg-emerald-50 text-emerald-700',
 }
+
+const LEGEND = [
+  ['meeting', 'Meetings'],
+  ['task', 'Task deadlines'],
+  ['todo', 'Personal to-dos'],
+]
 
 function monthBounds(cursor) {
   const start = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
@@ -102,10 +109,10 @@ export default function Planner() {
   const monthLabel = cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 
   return (
-    <div className="space-y-6">
+    <div className="mt-ws-refresh space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-navy-900">Planner</h1>
-        <p className="mt-1 text-sm text-slate-500">Schedule meetings and deadlines on the calendar. Keep a personal to-do list that only you see.</p>
+        
       </div>
       <ErrorBox msg={err} />
 
@@ -117,6 +124,13 @@ export default function Planner() {
             <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}>Next</button>
           </div>
         }>
+          <ul aria-label="Calendar legend" className="mb-3 flex flex-wrap gap-2">
+            {LEGEND.map(([kind, label]) => (
+              <li key={kind} className={`rounded-md px-2 py-1 text-xs font-medium ${KIND[kind]}`}>
+                {label}
+              </li>
+            ))}
+          </ul>
           {!events && <Loading />}
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium uppercase tracking-wider text-slate-400">
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="py-1">{d}</div>)}
@@ -130,11 +144,11 @@ export default function Planner() {
                 <button
                   key={key}
                   onClick={() => { setPicked(key); setDue(key) }}
-                  className={`min-h-24 rounded-xl border p-1.5 text-left transition ${
+                  className={`flex min-h-24 min-w-0 flex-col items-stretch justify-start rounded-xl border p-1.5 text-left transition ${
                     on ? 'border-brand bg-brand-soft' : 'border-slate-100 bg-white hover:border-slate-200'
                   } ${inMonth ? '' : 'opacity-40'}`}
                 >
-                  <div className={`text-xs font-semibold ${isoDate(new Date()) === key ? 'text-brand' : 'text-navy-900'}`}>{date.getDate()}</div>
+                  <div className={`text-xs font-semibold ${isoDate(new Date()) === key ? 'text-[#205F99]' : 'text-navy-900'}`}>{date.getDate()}</div>
                   <div className="mt-1 space-y-0.5">
                     {items.slice(0, 3).map((e, i) => (
                       <div key={`${e.kind}-${e.id}-${i}`} className={`truncate rounded px-1 py-0.5 text-[10px] font-medium ${KIND[e.kind]}`}>
@@ -159,7 +173,7 @@ export default function Planner() {
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${KIND[e.kind]}`}>{e.kind}</span>
                       {e.status && <Badge value={e.status} />}
                     </div>
-                    {e.link ? <Link to={e.link} className="mt-1 block font-medium text-navy-900 hover:text-brand">{e.title}</Link> : <div className="mt-1 font-medium">{e.title}</div>}
+                    {e.link ? <Link to={e.link} className="mt-1 block font-medium text-navy-900 hover:text-[#205F99]">{e.title}</Link> : <div className="mt-1 font-medium">{e.title}</div>}
                     {e.time && <div className="text-xs text-slate-500">{e.time}</div>}
                     {e.assignee && <div className="text-xs text-slate-500">{e.assignee}</div>}
                   </li>
@@ -181,10 +195,13 @@ export default function Planner() {
                 {todos.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 rounded-xl border border-slate-100 px-3 py-2">
                     <button
+                      type="button"
                       onClick={() => toggle(t)}
-                      className={`grid h-7 w-7 place-items-center rounded-lg border ${t.is_done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-200 text-slate-400'}`}
+                      aria-label={`Completion status for ${t.title}`}
+                      aria-pressed={t.is_done}
+                      className={`grid h-7 w-7 place-items-center rounded-lg border ${t.is_done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 bg-white hover:border-brand'}`}
                     >
-                      <Check size={14} />
+                      {t.is_done && <Check size={14} aria-hidden="true" />}
                     </button>
                     <div className="min-w-0 flex-1">
                       <div className={`truncate text-sm ${t.is_done ? 'text-slate-400 line-through' : 'text-navy-900'}`}>{t.title}</div>

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { api, errMsg } from '../api'
 import { Badge, Btn, Card, Empty, ErrorBox, Loading, inputCls } from '../components/ui'
+import WorkloadHint, { optionLabel, useWorkload } from '../components/Workload'
 import { fmtDay } from '../utils'
 
 const PRI = ['LOW', 'MEDIUM', 'HIGH']
@@ -26,6 +27,7 @@ export default function ProjectDetail() {
   }, [id])
 
   useEffect(() => { load() }, [load])
+  const wl = useWorkload(employees.map((u) => u.id))
 
   const addItem = async (e) => {
     e.preventDefault()
@@ -129,9 +131,10 @@ export default function ProjectDetail() {
               <input type="date" className={inputCls} value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} />
               <select className={inputCls} value={f.assignee_id} onChange={(e) => setF({ ...f, assignee_id: e.target.value })}>
                 <option value="">Unassigned (backlog)</option>
-                {employees.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                {employees.map((u) => <option key={u.id} value={u.id}>{optionLabel(wl, u)}</option>)}
               </select>
             </div>
+            <WorkloadHint data={wl} userId={f.assignee_id} people={employees} extra={1} />
             <Btn type="submit" disabled={busy} className="w-full sm:w-auto"><Plus size={16} /> {f.assignee_id ? 'Add & assign' : 'Add to backlog'}</Btn>
           </form>
 
@@ -152,7 +155,7 @@ export default function ProjectDetail() {
                     onChange={(e) => e.target.value && assign(item, e.target.value)}
                   >
                     <option value="">Assign to…</option>
-                    {employees.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                    {employees.map((u) => <option key={u.id} value={u.id}>{optionLabel(wl, u)}</option>)}
                   </select>
                   <button onClick={() => remove(item)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600">
                     <Trash2 size={16} />

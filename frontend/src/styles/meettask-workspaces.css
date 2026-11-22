@@ -1,0 +1,549 @@
+/* MeetTask workspace motion system — scoped, does not change authentication pages */
+.mt-ws-page,.mt-ws-home-hero,.mt-ws-home-compact {--mt-ink:#26233d;--mt-purple:#6754dc;--mt-lavender:#f0edff;}
+@keyframes mtWsEnter{from{opacity:0;transform:translate3d(0,21px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes mtWsGlow{0%,100%{transform:translate(0,0) scale(1);opacity:.65}50%{transform:translate(-23px,15px) scale(1.14);opacity:.95}}
+@keyframes mtWsWave{0%,100%{transform:scaleY(.42);opacity:.55}25%{transform:scaleY(1);opacity:1}65%{transform:scaleY(.65);opacity:.8}}
+@keyframes mtWsShimmer{0%{background-position:180% 0}100%{background-position:-180% 0}}
+@keyframes mtWsOrbit{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-18px) rotate(9deg)}}
+@keyframes mtWsRing{from{opacity:.35;transform:rotate(-90deg) scale(.92)}to{opacity:1;transform:rotate(-90deg) scale(1)}}
+.mt-ws-enter{animation:mtWsEnter .8s cubic-bezier(.18,.75,.18,1) both}
+.mt-ws-home-hero{background:linear-gradient(125deg,#f7f4ff 0%,#fff 52%,#eeeaff 100%);box-shadow:0 21px 65px rgba(49,37,92,.07)}
+.mt-ws-home-glow{position:absolute;width:420px;height:420px;right:-120px;top:-175px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(170,148,255,.32),transparent 70%);filter:blur(10px);animation:mtWsGlow 10s ease-in-out infinite}
+.mt-ws-eyebrow{display:inline-block;color:#7160ba;font-size:11px;font-weight:800;letter-spacing:.18em}
+.mt-ws-primary,.mt-ws-outline{transition:transform .3s cubic-bezier(.16,.7,.2,1),box-shadow .3s,background .3s}
+.mt-ws-primary:hover{transform:translateY(-3px);box-shadow:0 15px 28px rgba(103,84,220,.24);background:#5441c1}
+.mt-ws-outline:hover{transform:translateY(-3px);border-color:#b9aef3;background:#faf8ff}
+.mt-ws-home-visual{position:relative;border:1px solid #e7e2f5;background:#fff;border-radius:25px;box-shadow:0 22px 48px rgba(58,45,109,.12);padding:25px 23px 19px;transform:rotate(2deg);transition:transform .5s cubic-bezier(.2,.75,.2,1),box-shadow .4s}
+.mt-ws-home-visual:hover{transform:rotate(0) translateY(-5px);box-shadow:0 30px 70px rgba(58,45,109,.17)}
+.mt-ws-visual-heading{font-size:10px;color:#9689ab;display:flex;align-items:center;gap:8px;letter-spacing:.14em;font-weight:800;margin-bottom:17px}
+.mt-ws-visual-line{display:flex;align-items:center;gap:12px;background:#faf9fe;padding:11px 12px;border:1px solid #f2eff9;border-radius:13px;margin:8px 0;color:#554c6b;font-size:12px;font-weight:600;transition:transform .25s,background .25s}
+.mt-ws-visual-line:hover{transform:translateX(4px);background:#f3efff}
+.mt-ws-visual-line strong{margin-left:auto;font-size:18px;letter-spacing:-.04em;color:#2d294c}
+.mt-ws-visual-icon{width:29px;height:29px;border-radius:9px;background:#ebe6ff;color:#6e58d7;display:grid;place-items:center}
+.mt-ws-visual-wave,.mt-ws-miniwave{display:flex;align-items:center;justify-content:center;gap:4px;height:38px;overflow:hidden}
+.mt-ws-visual-wave{margin-top:14px}
+.mt-ws-visual-wave i,.mt-ws-miniwave i{display:block;width:3px;flex:0 0 3px;height:var(--h);background:#927dea;border-radius:5px;animation:mtWsWave 1.2s ease-in-out infinite;animation-delay:calc(var(--i)*-55ms);transform-origin:center}
+.mt-ws-visual-caption{text-align:center;font-size:10px;color:#a098b2;margin-top:6px}
+.mt-ws-panel{transition:border-color .3s,box-shadow .35s,transform .35s!important;box-shadow:0 12px 34px rgba(46,37,82,.045)}
+.mt-ws-panel:hover{border-color:#ded5f5;box-shadow:0 22px 50px rgba(46,37,82,.09)}
+.mt-ws-team-card{position:relative;overflow:hidden;animation:mtWsEnter .65s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--delay);box-shadow:0 6px 23px rgba(46,37,82,.04);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .35s}
+.mt-ws-team-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--team-accent,#6754dc)}
+.mt-ws-team-card:hover{transform:translateY(-6px);box-shadow:0 20px 42px rgba(46,37,82,.12);border-color:#e0d9f2}
+.mt-ws-swatch{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.mt-ws-swatch:hover{transform:translateY(-3px) scale(1.06);box-shadow:0 7px 15px rgba(46,37,82,.13)}
+.mt-ws-loading-card{background:linear-gradient(100deg,#efebfa 10%,#fff 45%,#efebfa 80%);background-size:220% 100%;animation:mtWsShimmer 1.8s linear infinite}
+.mt-ws-hero{box-shadow:0 20px 50px rgba(43,34,81,.18);isolation:isolate}
+.mt-ws-hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.05) 55%,transparent 80%)}
+.mt-ws-orbit{animation:mtWsOrbit 12s ease-in-out infinite}
+.mt-ws-orbit-two{animation-delay:-5s}
+.mt-ws-clock{min-width:170px;transition:transform .3s,background .3s}
+.mt-ws-clock:hover{transform:translateY(-4px);background:rgba(255,255,255,.09)}
+.mt-ws-miniwave{justify-content:flex-end;height:28px;gap:3px;margin-bottom:5px}
+.mt-ws-miniwave i{width:2px;flex-basis:2px;background:#b7a8ff}
+.mt-ws-stat{border-color:#ebe8f4!important;border-radius:21px!important;box-shadow:0 8px 26px rgba(47,39,80,.045)!important;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .3s,border-color .3s!important}
+.mt-ws-stat:hover{transform:translateY(-7px)!important;box-shadow:0 19px 44px rgba(47,39,80,.12)!important;border-color:#d8cef5!important}
+.mt-ws-page .mt-ws-panel{border-color:#ebe8f4!important;border-radius:23px!important}
+.mt-ws-task{border-radius:12px;padding-left:8px;padding-right:8px;transition:transform .25s,background .25s}
+.mt-ws-task:hover{transform:translateX(4px);background:#f8f6ff}
+.mt-ws-chart{animation:mtWsRing .9s cubic-bezier(.2,.8,.2,1) both;transform-origin:center}
+.mt-ws-page .mt-ws-panel a{transition:color .2s,transform .2s,border-color .2s}
+.mt-ws-page .mt-ws-panel a:hover{color:#6754dc}
+.mt-ws-page .mt-ws-panel h2{font-size:15px;letter-spacing:-.02em}
+@media(max-width:700px){.mt-ws-home-visual{transform:none}.mt-ws-home-hero{padding:25px 20px}.mt-ws-home-glow{right:-240px}}
+@media(prefers-reduced-motion:reduce){.mt-ws-enter,.mt-ws-team-card,.mt-ws-orbit,.mt-ws-visual-wave i,.mt-ws-miniwave i,.mt-ws-chart,.mt-ws-loading-card,.mt-ws-home-glow{animation:none!important}.mt-ws-stat,.mt-ws-panel,.mt-ws-team-card,.mt-ws-home-visual,.mt-ws-task{transition:none!important;transform:none!important}}
+
+
+/* ===== Workspace: navy palette ===== */
+.mt-ws-page,.mt-ws-home-hero,.mt-ws-home-compact{--mt-purple:#1F5C99;--mt-lavender:#EAF1F9}
+.mt-ws-home-hero{background:linear-gradient(125deg,#F3F7FB 0%,#fff 52%,#E9F0F8 100%);box-shadow:0 21px 65px rgba(23,35,58,.07)}
+.mt-ws-home-glow{background:radial-gradient(circle,rgba(90,150,220,.28),transparent 70%)}
+.mt-ws-eyebrow{color:#1F5C99}
+.mt-ws-primary:hover{box-shadow:0 15px 28px rgba(31,92,153,.24);background:#174B7E}
+.mt-ws-outline:hover{border-color:#B5CDE6;background:#F5F9FD}
+.mt-ws-home-visual{border-color:#E1E9F2;box-shadow:0 22px 48px rgba(23,35,58,.12)}
+.mt-ws-visual-line{background:#F6F9FC;border-color:#E9EFF6;color:#4A5A70}.mt-ws-visual-line:hover{background:#EAF1F9}.mt-ws-visual-line strong{color:#17233A}
+.mt-ws-visual-icon{background:#E6EEF7;color:#1F5C99}
+.mt-ws-visual-wave i{background:#5B8FC4}.mt-ws-miniwave i{background:#8FBCE8}
+.mt-ws-panel:hover{border-color:#C9DAEC;box-shadow:0 22px 50px rgba(23,35,58,.09)}
+.mt-ws-team-card::before{background:var(--team-accent,#1F5C99)}.mt-ws-team-card:hover{border-color:#C9DAEC}
+.mt-ws-loading-card{background:linear-gradient(100deg,#E9F0F8 10%,#fff 45%,#E9F0F8 80%);background-size:220% 100%}
+.mt-ws-stat{border-color:#E3EAF2!important}.mt-ws-stat:hover{border-color:#B5CDE6!important}
+.mt-ws-page .mt-ws-panel{border-color:#E3EAF2!important}
+.mt-ws-task:hover{background:#F3F7FB}
+.mt-ws-page .mt-ws-panel a:hover{color:#1F5C99}
+
+/* ===== TEAM ACCENTS / MEETING EXPERIENCE (uses existing stylesheet) ===== */
+.mt-team-ui { --team-accent:#001F3F; --team-ink:#13233D; --team-blue:#005B99; color:var(--team-ink); }
+.mt-team-ui .mt-team-eyebrow {color:#46739a;font-size:11px;font-weight:800;letter-spacing:.17em;text-transform:uppercase;}
+.mt-team-ui .mt-team-back {display:inline-flex;align-items:center;gap:8px;color:#205F99;font-size:13px;font-weight:700;transition:transform .24s,color .24s;}
+.mt-team-ui .mt-team-back:hover {transform:translateX(-4px);color:#001F3F;}
+.mt-team-ui .mt-team-primary {background:var(--team-blue);color:#fff;box-shadow:0 8px 22px rgba(0,91,153,.15);transition:transform .28s,box-shadow .28s,filter .28s;}
+.mt-team-ui .mt-team-primary:hover:not(:disabled) {background:#00497b;transform:translateY(-2px);box-shadow:0 13px 29px rgba(0,91,153,.24);}
+.mt-team-ui .mt-team-panel,.mt-team-ui .mt-meeting-form-section,.mt-team-ui .mt-meeting-detail-panel {transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease;border-color:#E3EAF2;box-shadow:0 8px 30px rgba(10,33,64,.035);}
+.mt-team-ui .mt-team-panel:hover,.mt-team-ui .mt-meeting-form-section:hover,.mt-team-ui .mt-meeting-detail-panel:hover {box-shadow:0 17px 40px rgba(10,33,64,.08);border-color:#cfdbeb;}
+.mt-team-ui .mt-team-icon {background:color-mix(in srgb,var(--team-accent) 9%,white);color:color-mix(in srgb,var(--team-accent) 78%,#005B99);}
+.mt-ws-page.mt-team-ui .mt-ws-hero {background:linear-gradient(113deg,#132139 0%,#1D3150 60%,#284467 100%)!important;box-shadow:0 22px 48px rgba(16,38,68,.19);}
+.mt-ws-page.mt-team-ui .mt-ws-hero::before {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 92% 22%,color-mix(in srgb,var(--team-accent) 32%,transparent),transparent 45%);}
+.mt-ws-page.mt-team-ui .mt-ws-hero .mt-ws-miniwave i {background:#77c4e9;}
+.mt-ws-page.mt-team-ui .mt-ws-stat:hover {border-color:color-mix(in srgb,var(--team-accent) 35%,white)!important;}
+.mt-ws-page.mt-team-ui .mt-ws-stat::after {content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--team-accent);transform:scaleX(0);transform-origin:left;transition:transform .35s ease;}
+.mt-ws-page.mt-team-ui .mt-ws-stat:hover::after {transform:scaleX(1);}
+.mt-meetings-page .mt-meetings-hero,.mt-meeting-form .mt-meeting-create-intro {position:relative;overflow:hidden;padding:30px;border-radius:24px;border:1px solid #dae7f2;background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--team-accent) 13%,white),transparent 58%),linear-gradient(120deg,#fff,#f4f8fc);animation:mtWsEnter .65s both;}
+.mt-meetings-page .mt-meetings-hero::before,.mt-meeting-form .mt-meeting-create-intro::before {content:"";position:absolute;pointer-events:none;inset:0 0 auto;height:3px;background:var(--team-accent);}
+.mt-team-ui .mt-count-chip {display:inline-flex;min-width:24px;justify-content:center;border-radius:6px;padding:3px 7px;background:color-mix(in srgb,var(--team-accent) 11%,white);color:#184064;font-weight:800;}
+.mt-meetings-page .mt-meeting-card {position:relative;overflow:hidden;animation:mtWsEnter .55s both;transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease;}
+.mt-meetings-page .mt-meeting-card::before {content:"";position:absolute;top:0;bottom:0;left:0;width:3px;background:var(--team-accent);}
+.mt-meetings-page .mt-meeting-card:hover {transform:translateY(-4px);border-color:#bed6ea;box-shadow:0 18px 42px rgba(15,49,84,.11);}
+.mt-meetings-page .mt-meeting-row {transition:background .22s ease,transform .22s ease;}
+.mt-meetings-page .mt-meeting-row:hover {transform:translateX(3px);background:#f4f8fc;}
+.mt-meeting-form .mt-meeting-form-section {animation:mtWsEnter .6s both;}
+.mt-meeting-form .mt-meeting-form-section:nth-of-type(2){animation-delay:.05s}
+.mt-meeting-form .mt-meeting-form-section:nth-of-type(3){animation-delay:.1s}
+.mt-meeting-form .mt-meeting-form-section:nth-of-type(4){animation-delay:.15s}
+.mt-meeting-form :is(input,textarea,select):focus-visible,.mt-meeting-detail :is(input,textarea,select):focus-visible {outline:2px solid color-mix(in srgb,var(--team-accent) 40%,#005B99);outline-offset:2px;}
+.mt-meeting-mode-indicator {display:flex;flex-wrap:wrap;gap:7px;margin-top:23px;}
+.mt-meeting-mode-indicator span {display:inline-flex;align-items:center;gap:8px;border-radius:100px;padding:9px 13px;border:1px solid #e4edf5;background:#fff;color:#6f8095;font-size:12px;font-weight:700;transition:background .3s,color .3s,transform .3s;}
+.mt-meeting-mode-indicator span.is-current {background:color-mix(in srgb,var(--team-accent) 11%,white);color:#17385c;border-color:color-mix(in srgb,var(--team-accent) 25%,white);transform:translateY(-2px);}
+.mt-create-wave,.mt-recording-ambient {display:flex;align-items:center;justify-content:center;gap:4px;height:40px;}
+.mt-create-wave span,.mt-recording-ambient span {width:3px;flex:0 0 3px;border-radius:20px;background:#2c93c2;height:var(--h);animation:mtWsWave 1.4s ease-in-out infinite;animation-delay:calc(var(--i) * -51ms);}
+.mt-meeting-detail .mt-meeting-detail-hero {position:relative;border-color:#d8e6f2;background:radial-gradient(ellipse at 95% 0%,color-mix(in srgb,var(--team-accent) 13%,white),transparent 50%),linear-gradient(115deg,#fff,#f7faff);box-shadow:0 16px 42px rgba(10,37,68,.055);animation:mtWsEnter .65s both;}
+.mt-meeting-detail .mt-meeting-detail-hero::before {position:absolute;content:"";top:0;left:0;right:0;height:3px;background:var(--team-accent);}
+.mt-meeting-detail .mt-audio-studio {position:relative;}
+.mt-meeting-detail .mt-audio-studio::before {content:"";position:absolute;inset:0 auto 0 0;width:3px;border-radius:20px;background:var(--team-accent);z-index:1;pointer-events:none;}
+.mt-audio-drop {position:relative;overflow:hidden;transition:background .26s,border-color .26s,transform .26s,box-shadow .26s!important;}
+.mt-audio-drop:hover,.mt-audio-drop-active {border-color:var(--team-blue)!important;background:#f1f8fc!important;transform:translateY(-2px);box-shadow:0 15px 34px rgba(0,91,153,.07);}
+.mt-audio-drop:hover svg {transform:translateY(-5px);}
+.mt-audio-drop svg {transition:transform .28s;}
+.mt-audio-record-panel {position:relative;overflow:hidden;}
+.mt-recording-ambient {margin:16px auto 4px;}
+.mt-audio-progress-fill {position:relative;overflow:hidden;background:linear-gradient(100deg,#005B99,#48B5D8,#005B99)!important;background-size:200% 100%;animation:mtWsShimmer 2s linear infinite;}
+@media(max-width:640px){.mt-meetings-page .mt-meetings-hero,.mt-meeting-form .mt-meeting-create-intro{padding:22px}.mt-meeting-mode-indicator span{font-size:11px;padding:7px 9px}.mt-create-wave{display:none}}
+@media(prefers-reduced-motion:reduce){.mt-team-ui .mt-create-wave span,.mt-team-ui .mt-recording-ambient span,.mt-team-ui .mt-audio-progress-fill,.mt-team-ui .mt-meeting-card,.mt-team-ui .mt-meeting-form-section,.mt-team-ui .mt-meetings-hero,.mt-team-ui .mt-meeting-detail-hero{animation:none!important}.mt-team-ui .mt-meeting-card:hover,.mt-team-ui .mt-meeting-row:hover,.mt-team-ui .mt-audio-drop:hover{transform:none!important}}
+
+/* Restore team card layout */
+.mt-ws-refresh .mt-ws-team-card-upgraded {
+  padding: 24px;
+  min-height: 242px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  isolation: isolate;
+  box-shadow: 0 12px 36px rgba(24, 48, 77, 0.055);
+}
+
+.mt-ws-refresh .mt-ws-team-card-upgraded::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 110px;
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--team-accent, #205F99) 9%, white),
+    transparent 90%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+.mt-ws-team-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 7px 0 20px;
+}
+
+.mt-ws-team-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid rgba(27, 70, 110, 0.055);
+  transition: transform 0.3s;
+}
+
+.mt-ws-team-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #F2F7FB;
+  border: 1px solid #DDEAF5;
+  color: #4B6783;
+  border-radius: 999px;
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mt-ws-team-name {
+  color: #17243C;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.mt-ws-team-subtitle {
+  margin-top: 5px;
+  color: #7B8CA0;
+  font-size: 12px;
+}
+
+.mt-ws-team-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 22px;
+}
+
+.mt-ws-open-team {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 17px;
+  padding: 11px 15px;
+  border-radius: 11px;
+  background: #205F99;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 7px 17px rgba(31, 92, 153, 0.15);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+
+.mt-ws-open-team:hover {
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 13px 25px rgba(31, 92, 153, 0.24);
+}
+
+.mt-ws-team-invite-area {
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid #ECF1F6;
+}
+
+.mt-ws-invite-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  color: #286797;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 0.2s;
+}
+
+.mt-ws-invite-trigger:hover {
+  transform: translateX(3px);
+}
+
+/* Subtle interaction */
+.mt-ws-team-card-upgraded:hover .mt-ws-team-avatar {
+  transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-ws-team-card-upgraded * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+/* Team dashboard: consistent navy-blue hero */
+.mt-ws-page.mt-team-ui .mt-ws-hero {
+  background: linear-gradient(
+    115deg,
+    #14233e 0%,
+    #1b3050 60%,
+    #24456b 100%
+  ) !important;
+}
+
+/* Remove the team-colored glow responsible for the green tint */
+.mt-ws-page.mt-team-ui .mt-ws-hero::before {
+  display: none !important;
+}
+
+
+/* Compact, almost-square team tiles. Scoped to TeamsHome only. */
+.mt-ws-refresh .mt-ws-team-square {
+  position:relative; display:flex; flex-direction:column; isolation:isolate;
+  min-height:220px; padding:18px; overflow:visible;
+  background:#fff; border-radius:20px; border:1px solid #dfE8f1;
+  box-shadow:0 6px 20px rgba(0,31,63,.04);
+  animation:mtWsEnter .5s cubic-bezier(.2,.75,.2,1) var(--delay,0ms) both;
+  transition:transform .25s,box-shadow .25s,border-color .25s;
+}
+.mt-ws-refresh .mt-ws-team-square::before {content:"";position:absolute;top:0;left:0;right:0;height:6px;border-radius:20px 20px 0 0;background:var(--team-accent,#001F3F)}
+.mt-ws-refresh .mt-ws-team-square::after {content:"";position:absolute;z-index:-1;inset:6px 0 auto;height:75px;border-radius:0 0 20px 20px;background:linear-gradient(180deg,color-mix(in srgb,var(--team-accent,#001F3F) 12%,white),transparent);pointer-events:none;}
+.mt-ws-refresh .mt-ws-team-square:hover {transform:translateY(-4px);box-shadow:0 17px 36px rgba(0,31,63,.11);border-color:color-mix(in srgb,var(--team-accent) 35%,#dce5ed)}
+.mt-ws-team-square-top {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-top:7px;}
+.mt-ws-team-square-icon {width:43px;height:43px;border-radius:13px;display:grid;place-items:center;box-shadow:0 5px 13px rgba(0,31,63,.11);}
+.mt-ws-team-square-body {padding-top:19px; padding-bottom:15px;min-width:0;}
+.mt-ws-team-square-title {font-size:18px;line-height:1.3;letter-spacing:-.025em;font-weight:750;color:#17243C;overflow-wrap:anywhere;}
+.mt-ws-team-square-subtitle{font-size:12px;color:#6c8198;margin-top:5px;}
+.mt-ws-team-square-bottom{margin-top:auto;display:flex;align-items:center;gap:8px;}
+.mt-ws-team-square-open{display:inline-flex;align-items:center;justify-content:space-between;gap:15px;padding:10px 13px;border-radius:10px;background:#205F99;color:white;font-size:12px;font-weight:700;transition:transform .2s,background .2s;}
+.mt-ws-team-square-open:hover{background:#164B7D;transform:translateY(-2px)}
+.mt-ws-team-square-invite,.mt-ws-team-menu-button{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:10px;border:1px solid #dce7f1;color:#205F99;background:white;transition:background .2s;}
+.mt-ws-team-square-invite:hover,.mt-ws-team-menu-button:hover{background:#eaf4fc}
+.mt-ws-team-menu {position:absolute;z-index:30;top:42px;right:0;width:235px;padding:14px;background:#fff;border:1px solid #dbe5ef;border-radius:15px;box-shadow:0 20px 45px rgba(0,31,63,.16);}
+.mt-ws-team-menu-item{display:flex;align-items:center;gap:8px;width:100%;border-radius:8px;padding:9px 7px;font-size:12px;font-weight:700;text-align:left;}
+.mt-ws-team-menu-item:hover{background:#f3f7fa}
+.mt-ws-team-square-invite-form{padding-top:12px;margin-top:12px;border-top:1px solid #e8eef5;}
+.mt-ws-team-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:rgba(0,17,39,.55);padding:16px;backdrop-filter:blur(3px)}
+.mt-ws-team-modal{width:min(100%,465px);padding:24px;border-radius:20px;background:white;box-shadow:0 26px 80px rgba(0,0,0,.2)}
+@media(prefers-reduced-motion:reduce){.mt-ws-refresh .mt-ws-team-square{animation:none;transition:none}}
+
+
+
+/* MEETTASK / TEAM TILES V4 — replace glass effect with crisp, compact cards. */
+/* Paste at the BOTTOM of your existing meettask-workspaces.css. No new stylesheet. */
+.mt-ws-refresh .mt-ws-team-square {
+  min-height: 198px;
+  padding: 20px;
+  overflow: visible;
+  isolation: isolate;
+  background: #fff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 1px solid #e0e8f1;
+  border-radius: 18px;
+  box-shadow: 0 2px 7px rgba(12, 38, 67, .025), 0 9px 28px rgba(12, 38, 67, .045);
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+}
+/* Hide all previous tinted/glassy top washes. Use a precise left accent instead. */
+.mt-ws-refresh .mt-ws-team-square::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 19px;
+  bottom: auto;
+  right: auto;
+  width: 4px;
+  height: 43px;
+  border-radius: 0 5px 5px 0;
+  background: var(--team-accent, #001F3F);
+  pointer-events: none;
+}
+.mt-ws-refresh .mt-ws-team-square::after {
+  display: none !important;
+  content: none !important;
+}
+.mt-ws-refresh .mt-ws-team-square:hover {
+  transform: translateY(-3px);
+  border-color: #cbdbea;
+  box-shadow: 0 12px 32px rgba(12, 38, 67, .10);
+}
+.mt-ws-team-square-top {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.mt-ws-team-square-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.mt-ws-refresh .mt-ws-team-square:hover .mt-ws-team-square-icon {
+  transform: none !important;
+}
+.mt-ws-team-square-body {
+  padding-top: 16px;
+  padding-bottom: 17px;
+}
+.mt-ws-team-square-title {
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.3;
+  color: #14243d;
+}
+.mt-ws-team-square-subtitle {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #73849a;
+}
+.mt-ws-team-square-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+.mt-ws-team-square-open {
+  background: #205f99;
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 10px 13px;
+  color: #fff;
+}
+.mt-ws-team-square-open:hover {
+  background: #164b7d;
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+.mt-ws-team-role {
+  background: #f5f8fc;
+  border: 1px solid #e2ebf4;
+  color: #526b85;
+}
+/* Simple light dialog — avoid darkening the whole page. */
+.mt-ws-team-modal-backdrop {
+  background: rgba(230, 237, 246, .66) !important;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+}
+.mt-ws-team-modal {
+  width: min(100%, 490px);
+  padding: 26px;
+  border: 1px solid #e2e9f1;
+  border-radius: 20px;
+  background: #fff !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 26px 70px rgba(23, 42, 67, .15), 0 3px 12px rgba(23, 42, 67, .05);
+  animation: mtTeamModalIn .25s cubic-bezier(.2,.8,.2,1) both;
+}
+.mt-ws-delete-heading { display: flex; gap: 12px; align-items: flex-start; }
+.mt-ws-delete-warning-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: #ba3944;
+  background: #fff0f1;
+  border: 1px solid #ffe0e4;
+  border-radius: 12px;
+}
+.mt-ws-delete-close {
+  padding: 6px;
+  flex: none;
+  color: #65758c;
+  border-radius: 9px;
+}
+.mt-ws-delete-close:hover { background: #f4f7fa; }
+.mt-ws-delete-confirm-area {
+  margin-top: 22px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #e8eef5;
+  border-radius: 13px;
+}
+.mt-ws-delete-confirm-area input { background: #fff; }
+.mt-ws-delete-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.mt-ws-delete-cancel, .mt-ws-delete-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 15px;
+  font-weight: 700;
+  font-size: 13px;
+  border-radius: 10px;
+  transition: background .2s ease, transform .2s ease;
+}
+.mt-ws-delete-cancel { color: #2a3d56; background: #fff; border: 1px solid #dbe5f0; }
+.mt-ws-delete-cancel:hover { background: #f6f9fc; }
+.mt-ws-delete-submit { background: #bb3545; color: #fff; }
+.mt-ws-delete-submit:hover:not(:disabled) { background: #a42939; }
+.mt-ws-delete-submit:disabled { opacity: .44; cursor: not-allowed; }
+@keyframes mtTeamModalIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .mt-ws-refresh .mt-ws-team-square, .mt-ws-team-modal,
+  .mt-ws-delete-cancel, .mt-ws-delete-submit { animation: none !important; transition: none !important; }
+}
+
+/* =========================================
+   MEETTASK — REFINED MEETING PAGE THEME
+   Neutral surfaces + team-colored waveform
+   ========================================= */
+
+/* Meeting page headers: remove colored shading */
+.mt-meetings-page .mt-meetings-hero,
+.mt-meeting-form .mt-meeting-create-intro {
+  background: linear-gradient(
+    120deg,
+    #FFFFFF 0%,
+    #F7FAFE 65%,
+    #EDF5FC 100%
+  );
+  border: 1px solid #DFE9F4;
+  box-shadow: 0 12px 35px rgba(0, 31, 63, 0.045);
+}
+
+/* Remove the orange / green / purple top line */
+.mt-meetings-page .mt-meetings-hero::before,
+.mt-meeting-form .mt-meeting-create-intro::before {
+  display: none;
+}
+
+/* Team color appears in the moving waveform only */
+.mt-meeting-form .mt-create-wave span {
+  background: var(--team-accent, #005B99);
+  opacity: 0.85;
+  box-shadow: none;
+}
+
+/* Active meeting mode: consistent soft blue */
+.mt-meeting-form .mt-meeting-mode-indicator span.is-current {
+  background: #EAF4FC;
+  color: #005B99;
+  border-color: #C9E2F3;
+}
+
+/* Section icons: blue instead of team color */
+.mt-meeting-form .mt-team-icon {
+  background: #EAF4FC;
+  color: #005B99;
+}
+
+/* Keep meeting cards and status counts neutral */
+.mt-meetings-page .mt-count-chip {
+  background: #EAF4FC;
+  color: #005B99;
+}
+
+/* Meeting details page: same calm appearance */
+.mt-meeting-detail .mt-meeting-detail-hero {
+  background: linear-gradient(
+    120deg,
+    #FFFFFF,
+    #F1F7FD
+  );
+  border-color: #DFE9F4;
+}
+
+.mt-meeting-detail .mt-meeting-detail-hero::before,
+.mt-meeting-detail .mt-audio-studio::before {
+  display: none;
+}
+
+/* Focus outlines stay blue, regardless of team */
+.mt-meeting-form :is(input, textarea, select):focus-visible,
+.mt-meeting-detail :is(input, textarea, select):focus-visible {
+  outline: 2px solid #80B8E3;
+  outline-offset: 2px;
+}
+
+/* Meeting output and review refinements — add to existing meettask-workspaces.css */
+.mt-meeting-readable-transcript, .mt-readable-mom {font-family: "Segoe UI", "Inter", system-ui, sans-serif; font-size: 14px; letter-spacing: .002em;}
+.mt-readable-mom {color:#26364e; line-height:1.8;}
+.mt-readable-mom .mt-mom-heading {margin:26px 0 8px;font-size:15px;font-weight:750;letter-spacing:-.015em;color:#13233d;}
+.mt-readable-mom .mt-mom-heading:first-child {margin-top:0;font-size:17px;}
+.mt-readable-mom .mt-mom-paragraph {margin:4px 0;overflow-wrap:anywhere;}
+.mt-readable-mom .mt-mom-bullet {margin:4px 0;padding-left:17px;position:relative;overflow-wrap:anywhere;}
+.mt-readable-mom .mt-mom-bullet::before {content:"";width:5px;height:5px;border-radius:50%;background:#307bac;position:absolute;left:0;top:.83em;}
+.mt-review-item {box-shadow:0 3px 14px rgba(19,40,72,.035);transition:border-color .2s,box-shadow .2s;}
+.mt-review-item:hover {border-color:#c8d9ec;box-shadow:0 8px 24px rgba(19,40,72,.06);}
+.mt-review-item-body {animation:mt-review-reveal .24s ease both;}
+@keyframes mt-review-reveal {from{opacity:.5;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.mt-review-item,.mt-review-item-body{transition:none!important;animation:none!important}}

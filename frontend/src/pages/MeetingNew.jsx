@@ -1,3 +1,6 @@
+import "../styles/meettask-workspaces.css";
+import { getTeamColor } from "../teamColors";
+import { useAuth } from "../auth";
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CalendarClock, FolderKanban, LockKeyhole, MapPin, Mic2, Search, ShieldCheck, Users } from 'lucide-react'
@@ -6,13 +9,13 @@ import { ErrorBox, Loading, inputCls } from '../components/ui'
 
 const localDateTime = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 
-const COLORS = ['#1f5c99', '#0f766e', '#7c3aed', '#b45309', '#be123c']
+const COLORS = ['#001F3F', '#005B99', '#FF7A66', '#FFB6C1', '#B8A6E3', '#A4D65E']
 
 function Section({ title, subtitle, icon: Icon, children }) {
   return (
-    <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <section className="mt-meeting-form-section space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex items-start gap-3 border-b border-slate-100 pb-4">
-        <span className="rounded-xl bg-blue-50 p-2.5 text-blue-700"><Icon size={19} /></span>
+        <span className="mt-team-icon rounded-xl bg-blue-50 p-2.5 text-blue-700"><Icon size={19} /></span>
         <div><h2 className="font-semibold text-slate-900">{title}</h2><p className="mt-0.5 text-xs leading-relaxed text-slate-500">{subtitle}</p></div>
       </div>
       {children}
@@ -22,6 +25,7 @@ function Section({ title, subtitle, icon: Icon, children }) {
 
 export default function MeetingNew() {
   const nav = useNavigate()
+  const { user, team } = useAuth()
   const [employees, setEmployees] = useState(null)
   const [projects, setProjects] = useState([])
   const [f, setF] = useState({ title: '', description: '', is_confidential: false })
@@ -38,7 +42,7 @@ export default function MeetingNew() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    Promise.all([api.get('/employees/'), api.get('/projects/', { params: { status: 'ACTIVE' } })])
+    Promise.all([api.get('/teams/current/members/'), api.get('/projects/', { params: { status: 'ACTIVE' } })])
       .then(([e, p]) => {
         setEmployees(Array.isArray(e.data) ? e.data : (e.data?.results || []))
         setProjects(Array.isArray(p.data) ? p.data : (p.data?.results || []))
@@ -89,6 +93,7 @@ export default function MeetingNew() {
         scheduled_at: submittedMode === 'now' ? new Date().toISOString() : new Date(scheduledAt).toISOString(),
         location: submittedMode === 'later' ? location.trim() : '',
         participant_ids: sel,
+        // Team association and owner must be validated/assigned by Django, not trusted from the browser.
         project: pid,
       })
       if (submittedMode === 'later') {
@@ -103,11 +108,22 @@ export default function MeetingNew() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-16">
-      <div>
-        <Link to="/meetings" className="text-sm font-medium text-blue-700 hover:underline">← Back to meetings</Link>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">Create a meeting</h1>
-        <p className="mt-1 text-sm text-slate-500">Create a meeting for now, schedule a future session, or upload audio from a past meeting.</p>
+    <div className="mt-team-ui mt-meeting-form mx-auto max-w-3xl space-y-6 pb-16" style={{ "--team-accent": getTeamColor(user?.id, team?.id) }}>
+      <div className="mt-meeting-create-intro">
+        <Link to="/meetings" className="mt-team-back">← Back to meetings</Link>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="mt-team-eyebrow">MAKE SPACE FOR IDEAS</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Create a meeting</h1>
+            <p className="mt-2 text-sm text-slate-500">Record now, schedule for later, or bring an earlier conversation into MeetTask.</p>
+          </div>
+          <div className="mt-create-wave" aria-hidden="true">{Array.from({length:22},(_,i)=><span key={i} style={{"--i":i,"--h":`${9+Math.round(20*Math.abs(Math.sin(i*.67)))}px`}} />)}</div>
+        </div>
+        <div className="mt-meeting-mode-indicator" aria-live="polite">
+          <span className={mode === 'now' ? 'is-current' : ''}><Mic2 size={14}/> Record now</span>
+          <span className={mode === 'later' ? 'is-current' : ''}><CalendarClock size={14}/> Schedule ahead</span>
+          <span className={mode === 'past' ? 'is-current' : ''}><FolderKanban size={14}/> Past recording</span>
+        </div>
       </div>
 
       <form onSubmit={submit} className="space-y-5">
@@ -126,7 +142,7 @@ export default function MeetingNew() {
                 <input id="meeting-location" required className={`${inputCls} pl-9`} value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Conference Room 2" /></div>
             </div>}
           </div>
-          {mode === 'later' && <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">Schedule at least one hour ahead. Invitations will be emailed to participants when email delivery is configured.</p>}
+          {mode === 'later' && <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">Schedule at least one hour ahead. Selected participants will receive meeting invitations.</p>}
           {mode === 'past' && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Past meeting: after creation you can upload an existing recording to generate minutes. Live recording will be unavailable.</p>}
           {mode === 'now' && <p className="text-xs text-slate-500">Creating this meeting will use the current timestamp and let you record live or upload audio.</p>}
         </Section>
@@ -152,27 +168,27 @@ export default function MeetingNew() {
           </div>}
         </Section>
 
-        <Section title="Access & participants" subtitle={mode === 'later' ? 'Selected participants are the recipients of meeting invitations.' : 'Choose the registered employees who attended or will attend.'} icon={Users}>
+        <Section title="Access & participants" subtitle={mode === 'later' ? 'Selected participants are the recipients of meeting invitations.' : 'Choose the members of your selected team who attended or will attend.'} icon={Users}>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
             <input type="checkbox" checked={f.is_confidential} onChange={(e) => setF({ ...f, is_confidential: e.target.checked })} className="mt-0.5 h-4 w-4 accent-blue-700" />
             <span><span className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"><LockKeyhole size={15} /> Confidential meeting</span><span className="mt-1 block text-xs text-slate-500">Protect the transcript with the platform's existing access controls.</span></span>
           </label>
           <div className="flex items-center justify-between"><label htmlFor="participants-search" className="font-medium text-sm text-slate-700">Participants <span className="text-red-500">*</span></label><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{sel.length} selected</span></div>
-          <div className="relative"><Search size={16} className="pointer-events-none absolute left-3 top-3 text-slate-400" /><input id="participants-search" className={`${inputCls} pl-9`} placeholder="Search employees" value={participantSearch} onChange={(e) => setParticipantSearch(e.target.value)} /></div>
+          <div className="relative"><Search size={16} className="pointer-events-none absolute left-3 top-3 text-slate-400" /><input id="participants-search" className={`${inputCls} pl-9`} placeholder="Search team members" value={participantSearch} onChange={(e) => setParticipantSearch(e.target.value)} /></div>
           {!employees && !err && <Loading />}
-          {employees?.length === 0 && <p className="text-sm text-slate-500">No active employees available.</p>}
+          {employees?.length === 0 && <p className="text-sm text-slate-500">No team members available.</p>}
           <div className="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
             {matches.map((u) => <label key={u.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${sel.includes(u.id) ? 'border-blue-400 bg-blue-50' : 'border-slate-200 hover:border-blue-200'}`}>
-              <input type="checkbox" checked={sel.includes(u.id)} onChange={() => toggle(u.id)} className="h-4 w-4 accent-blue-700" /><span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{u.name}</span><span className="text-xs capitalize text-slate-400">{u.role || 'Employee'}</span></span>
+              <input type="checkbox" checked={sel.includes(u.id)} onChange={() => toggle(u.id)} className="h-4 w-4 accent-blue-700" /><span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{u.name}</span><span className="text-xs capitalize text-slate-400">{u.role || 'Team Member'}</span></span>
             </label>)}
-            {employees && matches.length === 0 && <p className="text-sm text-slate-500">No matching employees.</p>}
+            {employees && matches.length === 0 && <p className="text-sm text-slate-500">No matching members.</p>}
           </div>
-          {mode === 'later' && <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600"><ShieldCheck size={16} className="shrink-0 text-blue-700" /> Invites are sent by the backend after scheduling; delivery requires notification/email setup.</div>}
+          {mode === 'later' && <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600"><ShieldCheck size={16} className="shrink-0 text-blue-700" /> Selected participants will receive meeting invitations when email delivery is available.</div>}
         </Section>
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
           <Link to="/meetings" className="rounded-xl px-5 py-3 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</Link>
-          <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="mt-team-primary inline-flex items-center gap-2 rounded-xl bg-blue-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-50">
             {busy ? 'Saving meeting…' : mode === 'later' ? <><CalendarClock size={17} /> Schedule Meeting</> : 'Create Meeting'}
           </button>
         </div>

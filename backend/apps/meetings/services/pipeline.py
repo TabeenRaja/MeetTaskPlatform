@@ -1,21 +1,26 @@
+"""Whisper -> local normalization -> local task extraction + extractive summary/minutes -> manager review. No LLM."""
+import logging
 import threading
-from datetime import date
+
+from django.conf import settings
 from django.db import close_old_connections, transaction
-from apps.core.services import audit, notify
+from apps.core.services import audit
+from apps.core.services import notify
 from ..models import AIOutput, Meeting, Transcript
-from .ai import AIError, analyze
-from .pii import match_participant, sanitize
-from . import progress
+from . import extraction, progress, summary as summarizer
+from .normalization import normalize_transcript
 from .transcription import get_transcriber
 
-
-def start(meeting_id):
-    progress.set_stage(meeting_id, "queued")
-    threading.Thread(target=run, args=(meeting_id,), daemon=True).start()  # prototype; use Celery later
+logger = logging.getLogger(__name__)
 
 
 class ProcessingCancelled(Exception):
     pass
+
+
+def start(meeting_id):
+    progress.set_stage(meeting_id, "queued")
+    threading.Thread(target=run, args=(meeting_id,), daemon=True).start()
 
 
 def check_not_cancelled(meeting_id):
@@ -27,103 +32,146 @@ def finish_cancelled(meeting_id):
     with transaction.atomic():
         m = Meeting.objects.select_for_update().get(pk=meeting_id)
         if m.processing_cancel_requested:
-            # Status has already changed to DRAFT in the API response.
-            # Release the flag only after the old worker is no longer using audio.
             m.processing_cancel_requested = False
             m.processing_error = ""
             m.save(update_fields=["processing_cancel_requested", "processing_error"])
-            # Remove the incorrect uploaded file only once the worker has stopped using it.
             if m.audio:
                 m.audio.delete(save=False)
                 m.audio = None
                 m.save(update_fields=["audio"])
+            # The view hides earlier transcripts while processing or cancelled.
             Transcript.objects.filter(meeting=m).delete()
             audit(None, "PROCESSING_CANCELLED", m)
 
 
 def run(meeting_id):
     close_old_connections()
-    m = Meeting.objects.get(pk=meeting_id)
+    m = None
     try:
+        m = Meeting.objects.get(pk=meeting_id)
         check_not_cancelled(meeting_id)
-        links = list(m.links.select_related("user"))
-        users = [l.user for l in links]
+        # Fail explicitly rather than silently treating development text as audio.
+        if settings.TRANSCRIBER != "whisper":
+            raise RuntimeError("Set TRANSCRIBER=whisper for this pipeline.")
+        users = [link.user for link in m.links.select_related("user")]
         progress.set_stage(m.id, "transcribing")
         text, source = get_transcriber().transcribe(m.audio.path, users)
         check_not_cancelled(meeting_id)
-        progress.set_stage(m.id, "masking")
-        sanitized = sanitize(text, [(l.user, l.pseudonym) for l in links])
+        progress.set_stage(m.id, "normalizing")
+        result = normalize_transcript(text)
         check_not_cancelled(meeting_id)
-        Transcript.objects.update_or_create(meeting=m, defaults=dict(
-            original_text=text, sanitized_text=sanitized, source=source))
 
-        check_not_cancelled(meeting_id)
-        progress.set_stage(m.id, "analyzing")
-        analysis, generated_by, model_name = analyze(sanitized, m.scheduled_at)
-
-        check_not_cancelled(meeting_id)
-        progress.set_stage(m.id, "drafting")
-        items = []
-        for it in analysis.action_items:
-            d = it.model_dump()
-            try:
-                date.fromisoformat(d["deadline"]) if d["deadline"] else None
-            except ValueError:
-                d["deadline"] = None
-            d["assignee_id"] = match_participant(d["assignee"], links)
-            # if d["assignee_id"] is None and len(links) == 1:
-            #     # Only one person was in the meeting: suggest them. The manager still confirms on the review screen.
-            #     d["assignee_id"] = links[0].user_id
-            #     d["uncertainty_note"] = (d.get("uncertainty_note", "") + " Suggested the only participant as assignee; please confirm.").strip()
-            # d["needs_review"] = d["assignee_id"] is None or d["deadline"] is None or d["confidence"] == "LOW"
-            d["needs_review"] = (
-                d["assignee_id"] is None
-                or d["deadline"] is None
-                or d.get("confidence") == "LOW"
-)
-            d["discard"] = False
-            items.append(d)
-
+        # Publish the transcript first, so it is never lost if task extraction has a problem.
         with transaction.atomic():
-            # Lock the row so cancellation and publishing cannot race.
             locked = Meeting.objects.select_for_update().get(pk=m.id)
             if locked.processing_cancel_requested or locked.status != "PROCESSING":
                 raise ProcessingCancelled()
-            version = m.outputs.count() + 1
-            AIOutput.objects.create(
-                meeting=m, version=version, summary=analysis.summary, mom=analysis.mom,
-                discussion_points=analysis.discussion_points, decisions=analysis.decisions,
-                action_items=items, generated_by=generated_by, model_name=model_name)
-            m.status, m.processing_error = "PENDING_REVIEW", ""
-            m.save(update_fields=["status", "processing_error"])
-        notify(m.manager, "REVIEW_READY", f"Draft outputs ready: {m.title}",
-               "AI-generated draft MoM and action items await your review.", f"/meetings/{m.id}/review")
-        audit(None, "AI_OUTPUT_GENERATED", m, generated_by=generated_by)
+            Transcript.objects.update_or_create(
+                meeting=locked,
+                defaults={
+                    "original_text": text,
+                    "normalized_text": result["normalized_text"],
+                    "sentences": result["sentences"],
+                    "sanitized_text": "",  # clear obsolete masking data on reprocess
+                    "source": source,
+                },
+            )
+            # Status stays PROCESSING until the tasks are ready, so the page keeps refreshing on its own.
+            locked.processing_error = ""
+            locked.save(update_fields=["processing_error"])
+            audit(None, "TRANSCRIPT_NORMALIZED", locked, source=source)
+
+        # Local rule-based task extraction (spaCy + dateparser), then a local extractive summary and minutes.
+        progress.set_stage(m.id, "extracting")
+        try:
+            items = run_extraction(m, result["sentences"] or result["normalized_text"], users)
+        except Exception:
+            logger.exception("Meeting %s task extraction failed", meeting_id)
+            Meeting.objects.filter(pk=m.id, status=Meeting.Status.PROCESSING).update(
+                status=Meeting.Status.NORMALIZED,
+                processing_error="Task extraction failed. The transcript is saved. Check server logs.")
+            return
+        check_not_cancelled(meeting_id)
+        # Summary and minutes are a bonus: if they fail, the tasks are still published.
+        try:
+            docs = build_documents(m, result["sentences"] or result["normalized_text"], items, users)
+        except Exception:
+            logger.exception("Meeting %s summary generation failed", meeting_id)
+            docs = None
+        publish_items(m.id, items, docs)
     except ProcessingCancelled:
         finish_cancelled(meeting_id)
-    except AIError as e:
-        import traceback
-        traceback.print_exc()
-        _fail(m, str(e))
     except Exception:
-        import traceback
-        traceback.print_exc()
-        _fail(m, "Processing failed (transcription or sanitization error). Check server logs.")
+        logger.exception("Meeting %s transcription/normalization failed", meeting_id)
+        if m is not None:
+            _fail(m, "Transcription or normalization failed. Check server logs.")
     finally:
-        progress.clear(m.id)
+        progress.clear(meeting_id)
         close_old_connections()
 
 
+def run_extraction(meeting, sentences, users):
+    """Return action items (list of dicts) for one meeting. Also used by the extract_tasks command."""
+    people = extraction.people_from_users(users)
+    items = extraction.extract_action_items(sentences, people, meeting.scheduled_at)
+    # A transcript has no speaker names. The meeting's owner (the manager, or the employee who created the meeting)
+    # is the one recording it, so an unowned "I will…" / "I need to…" is assigned to the owner.
+    owner = meeting.manager
+    owner_name = (owner.get_full_name() or owner.username).strip()
+    for it in items:
+        first_person = it.pop("first_person", False)
+        if first_person and it["assignee_id"] is None:
+            it["assignee_id"], it["assignee"] = owner.id, owner_name
+            it["uncertainty_note"] = (it["uncertainty_note"].replace("The speaker is not identified, so the owner is unknown.", "").strip()
+                                      + " Assigned to the meeting owner because it was said as \"I\". Change the owner if someone else spoke.").strip()
+            it["needs_review"] = True
+    if len(users) == 1:
+        # Only one possible owner: fill it in, but keep the item flagged for the manager.
+        only = users[0]
+        name = (only.get_full_name() or only.username).strip()
+        for it in items:
+            if it["assignee_id"] is None:
+                it["assignee_id"], it["assignee"] = only.id, name
+                it["uncertainty_note"] = (it["uncertainty_note"] + " Assigned to the only participant.").strip()
+                it["needs_review"] = not it["deadline"] or it["confidence"] == "LOW"
+    return items
+
+
+def build_documents(meeting, sentences, items, users):
+    """Return {"summary", "mom", "discussion_points", "decisions"} for one meeting (local, extractive)."""
+    names = [(u.get_full_name() or u.username).strip() for u in users]
+    return summarizer.build_summary(sentences, items, meeting, names)
+
+
+def publish_items(meeting_id, items, docs=None):
+    docs = docs or {}
+    with transaction.atomic():
+        locked = Meeting.objects.select_for_update().get(pk=meeting_id)
+        if locked.processing_cancel_requested or locked.status not in (Meeting.Status.PROCESSING, Meeting.Status.NORMALIZED):
+            return None
+        last = locked.outputs.order_by("-version").first()
+        out = AIOutput.objects.create(
+            meeting=locked, version=(last.version + 1) if last else 1,
+            status=AIOutput.Status.PENDING_REVIEW, summary=docs.get("summary", ""), mom=docs.get("mom", ""),
+            discussion_points=docs.get("discussion_points", []), decisions=docs.get("decisions", []),
+            action_items=items, generated_by="rules",
+            model_name=extraction.MODEL_NAME + ("+" + summarizer.MODEL_NAME if docs else ""))
+        locked.status = Meeting.Status.PENDING_REVIEW
+        locked.processing_error = ""
+        locked.save(update_fields=["status", "processing_error"])
+        audit(None, "TASKS_EXTRACTED", locked, count=len(items), version=out.version, model=extraction.MODEL_NAME)
+        notify(locked.manager, "REVIEW_READY", f"Tasks ready for review: {locked.title}",
+               f"{len(items)} possible task(s) were found. Please review and approve.",
+               link=f"/meetings/{locked.id}/review", dedupe_key=f"review-ready-{out.id}")
+        return out
+
+
 def _fail(m, msg):
-    if Meeting.objects.filter(pk=m.id, processing_cancel_requested=True).exists():
-        finish_cancelled(m.id)
-        return
     with transaction.atomic():
         locked = Meeting.objects.select_for_update().get(pk=m.id)
-        if locked.processing_cancel_requested:
-            pass
-        else:
-            locked.status, locked.processing_error = "FAILED", msg[:300]
+        if not locked.processing_cancel_requested:
+            locked.status = Meeting.Status.FAILED
+            locked.processing_error = msg[:300]
             locked.save(update_fields=["status", "processing_error"])
             audit(None, "PROCESSING_FAILED", locked, error=msg[:300])
             return

@@ -17,9 +17,15 @@ def proof_upload_to(instance, filename):
 
 
 class TaskQuerySet(models.QuerySet):
-    def for_manager(self, user):
-        return self.filter(models.Q(meeting__manager=user) | models.Q(project__manager=user))
-
+    def for_team(self, team):
+        return self.filter(
+            models.Q(meeting__team=team)
+            |
+            models.Q(
+                meeting__isnull=True,
+                project__team=team
+            )
+        ).distinct()
 
 class Task(models.Model):
     class Status(models.TextChoices):
@@ -59,7 +65,16 @@ class Task(models.Model):
         constraints = [models.UniqueConstraint(fields=["ai_output", "source_index"], name="uniq_task_per_item")]
 
     @property
+    def team(self):
+        src = self.meeting if self.meeting_id else self.project
+        return src.team if src else None
+
+    @property
     def owner(self):
+        """Who gets 'task done' notifications: the team's lead."""
+        t = self.team
+        if t:
+            return t.lead
         return self.meeting.manager if self.meeting_id else self.project.manager
 
 
