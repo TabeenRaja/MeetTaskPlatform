@@ -17,7 +17,11 @@ import { api, errMsg } from "../api";
 import { useAuth } from "../auth";
 
 const asList = (value) =>
-  Array.isArray(value) ? value : Array.isArray(value?.results) ? value.results : [];
+  Array.isArray(value)
+    ? value
+    : Array.isArray(value?.results)
+      ? value.results
+      : [];
 
 function initials(name = "") {
   return (
@@ -44,6 +48,21 @@ export default function TeamMembers() {
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [inviteResult, setInviteResult] = useState(null);
+  const [invites, setInvites] = useState([]);
+  const [invitesError, setInvitesError] = useState("");
+
+  // Pending invitations are visible to the Team Lead only.
+  const loadInvites = useCallback(async () => {
+    setInvitesError("");
+    if (!teamId || !isLead) return setInvites([]);
+    try {
+      const { data } = await api.get(`/teams/${teamId}/invitations/`);
+      setInvites(asList(data));
+    } catch (err) {
+      setInvites([]);
+      setInvitesError(errMsg(err));
+    }
+  }, [teamId, isLead]);
 
   const loadMembers = useCallback(async () => {
     if (!teamId) {
@@ -69,7 +88,8 @@ export default function TeamMembers() {
     setInviteResult(null);
     setNotice("");
     loadMembers();
-  }, [loadMembers]);
+    loadInvites();
+  }, [loadMembers, loadInvites]);
 
   async function inviteMember(event) {
     event.preventDefault();
@@ -84,10 +104,11 @@ export default function TeamMembers() {
       });
       setInviteResult(data);
       setEmail("");
+      loadInvites();
       setNotice(
         data.email_sent
           ? "Invitation sent. The member will appear here after accepting it."
-          : "Invitation created. Email delivery is not confirmed; copy the invitation link below."
+          : "Invitation created. Email delivery is not confirmed; copy the invitation link below.",
       );
     } catch (err) {
       setError(errMsg(err));
@@ -102,7 +123,9 @@ export default function TeamMembers() {
       await navigator.clipboard.writeText(inviteResult.invite_link);
       setNotice("Invitation link copied.");
     } catch {
-      setError("Unable to copy automatically. Please select and copy the link.");
+      setError(
+        "Unable to copy automatically. Please select and copy the link.",
+      );
     }
   }
 
@@ -110,6 +133,18 @@ export default function TeamMembers() {
     if (a.role !== b.role) return a.role === "LEAD" ? -1 : 1;
     return (a.name || "").localeCompare(b.name || "");
   });
+
+  // Hide anyone who already joined, and invitations that are no longer open.
+  const joined = new Set(members.map((m) => (m.email || "").toLowerCase()));
+  const pending = invites.filter(
+    (i) =>
+      !i.accepted_at &&
+      !["ACCEPTED", "REVOKED", "CANCELLED", "EXPIRED"].includes(
+        String(i.status || "").toUpperCase(),
+      ) &&
+      !(i.expires_at && new Date(i.expires_at) < new Date()) &&
+      !joined.has((i.email || "").toLowerCase()),
+  );
 
   return (
     <div className="mt-ws-refresh mx-auto max-w-6xl space-y-6 pb-12">
@@ -128,7 +163,10 @@ export default function TeamMembers() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={loadMembers}
+            onClick={() => {
+              loadMembers();
+              loadInvites();
+            }}
             disabled={loading}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
           >
@@ -153,13 +191,19 @@ export default function TeamMembers() {
       </section>
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
+        >
           <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
           <span>{notice}</span>
         </div>
@@ -171,11 +215,18 @@ export default function TeamMembers() {
             <Mail size={18} className="text-[#205F99]" /> Invite a teammate
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Send an invitation to someone who should join {team?.name} as a Team Member.
+            Send an invitation to someone who should join {team?.name} as a Team
+            Member.
           </p>
-          <form onSubmit={inviteMember} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <form
+            onSubmit={inviteMember}
+            className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+          >
             <div className="min-w-0 flex-1">
-              <label htmlFor="member-email" className="mb-2 block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="member-email"
+                className="mb-2 block text-sm font-medium text-slate-700"
+              >
                 Email address
               </label>
               <input
@@ -194,13 +245,19 @@ export default function TeamMembers() {
               disabled={sending}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition hover:bg-[#164B7D] disabled:opacity-50"
             >
-              {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+              {sending ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Send size={16} />
+              )}
               {sending ? "Sending…" : "Send invitation"}
             </button>
           </form>
           {inviteResult?.invite_link && (
             <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-600">Invitation link (share privately)</p>
+              <p className="text-xs font-medium text-slate-600">
+                Invitation link (share privately)
+              </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <a
                   href={inviteResult.invite_link}
@@ -247,18 +304,31 @@ export default function TeamMembers() {
               const lead = member.role === "LEAD";
               const self = member.id === user?.id;
               return (
-                <div key={member.id} className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6">
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${lead ? "bg-[#DDEDF9] text-[#205F99]" : "bg-slate-100 text-slate-600"}`}>
+                <div
+                  key={member.id}
+                  className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6"
+                >
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${lead ? "bg-[#DDEDF9] text-[#205F99]" : "bg-slate-100 text-slate-600"}`}
+                  >
                     {initials(member.name || member.email)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900">
                       {member.name || "Unnamed member"}
-                      {self && <span className="ml-2 text-xs font-normal text-slate-400">(You)</span>}
+                      {self && (
+                        <span className="ml-2 text-xs font-normal text-slate-400">
+                          (You)
+                        </span>
+                      )}
                     </p>
-                    <p className="mt-1 break-all text-xs text-slate-500">{member.email}</p>
+                    <p className="mt-1 break-all text-xs text-slate-500">
+                      {member.email}
+                    </p>
                   </div>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${lead ? "bg-[#EAF4FC] text-[#205F99]" : "bg-slate-100 text-slate-600"}`}>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${lead ? "bg-[#EAF4FC] text-[#205F99]" : "bg-slate-100 text-slate-600"}`}
+                  >
                     {lead && <Crown size={13} />}
                     {lead ? "Team Lead" : "Team Member"}
                   </span>
@@ -268,8 +338,46 @@ export default function TeamMembers() {
           </div>
         )}
       </section>
+      {isLead && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+              <Mail size={19} className="text-[#205F99]" /> Pending invitations
+            </h2>
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+              {pending.length}
+            </span>
+          </div>
+          {invitesError ? (
+            <p role="alert" className="p-6 text-sm text-red-700">
+              Could not load invitations: {invitesError}
+            </p>
+          ) : pending.length === 0 ? (
+            <p className="p-6 text-center text-sm text-slate-500">
+              No pending invitations.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {pending.map((invite) => (
+                <div
+                  key={invite.id ?? invite.email}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6"
+                >
+                  <p className="min-w-0 break-all text-sm text-slate-800">
+                    {invite.email}
+                  </p>
+                  <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                    Invitation sent
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <p className="text-xs text-slate-500">
-        Team roles apply only within this team. Invited members appear after they accept their invitation.
+        Team roles apply only within this team. Invited members appear after
+        they accept their invitation.
       </p>
     </div>
   );

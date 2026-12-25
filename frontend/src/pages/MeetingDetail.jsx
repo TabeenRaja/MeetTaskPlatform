@@ -41,7 +41,9 @@ async function blobErr(e) {
     const data = e.response?.data;
     if (data instanceof Blob) {
       const j = JSON.parse(await data.text());
-      return j.detail || (Array.isArray(j) ? j[0] : "Could not load the recording.");
+      return (
+        j.detail || (Array.isArray(j) ? j[0] : "Could not load the recording.")
+      );
     }
   } catch {
     /* fall through */
@@ -96,7 +98,6 @@ function RecordingPlayer({ meetingId, title }) {
   };
   return (
     <div className="space-y-3">
-     
       {url ? (
         <audio controls autoPlay src={url} className="w-full" />
       ) : (
@@ -422,19 +423,31 @@ function ActionItems({ items, names, isMgr }) {
 // Format the existing plain-text minutes without changing the saved MoM or API payload.
 function FormattedMinutes({ text }) {
   const heading = /^(?:MINUTES OF MEETING|\d+\.\s+[A-Z][A-Z \-/&]+)$/;
-  const lines = String(text || '').split(/\r?\n/);
+  const lines = String(text || "").split(/\r?\n/);
   return (
     <div className="mt-readable-mom">
       {lines.map((raw, index) => {
         const line = raw.trim();
         if (!line || /^[-=_]{4,}$/.test(line)) return null;
         if (heading.test(line)) {
-          return <h3 key={index} className="mt-mom-heading">{line.replace(/^\d+\.\s+/, '')}</h3>;
+          return (
+            <h3 key={index} className="mt-mom-heading">
+              {line.replace(/^\d+\.\s+/, "")}
+            </h3>
+          );
         }
         if (/^\s*[-•]\s+/.test(raw)) {
-          return <p key={index} className="mt-mom-bullet">{line.replace(/^[-•]\s+/, '')}</p>;
+          return (
+            <p key={index} className="mt-mom-bullet">
+              {line.replace(/^[-•]\s+/, "")}
+            </p>
+          );
         }
-        return <p key={index} className="mt-mom-paragraph">{line}</p>;
+        return (
+          <p key={index} className="mt-mom-paragraph">
+            {line}
+          </p>
+        );
       })}
     </div>
   );
@@ -576,7 +589,8 @@ function Output({ out, names, isMgr }) {
 
       {out.generated_by === "rules" && hasDocs && (
         <p className="text-xs text-slate-400">
-          Please review the meeting notes and proposed tasks before approving them.
+          Please review the meeting notes and proposed tasks before approving
+          them.
         </p>
       )}
 
@@ -593,7 +607,10 @@ function Output({ out, names, isMgr }) {
 export default function MeetingDetail() {
   const { id } = useParams();
   const { user, team } = useAuth();
-  const isMgr = user.team_role === "LEAD" || user.role === "MANAGER";
+  const isMgr =
+    team?.my_role === "LEAD" ||
+    user.team_role === "LEAD" ||
+    user.role === "MANAGER";
   const [m, setM] = useState(null);
   const [out, setOut] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -670,9 +687,7 @@ export default function MeetingDetail() {
     if (!file) return;
     const ext = "." + file.name.split(".").pop().toLowerCase();
     if (!ALLOWED.includes(ext))
-      return setUpErr(
-        `Unsupported format. Allowed: ${ALLOWED.join(", ")}`,
-      );
+      return setUpErr(`Unsupported format. Allowed: ${ALLOWED.join(", ")}`);
     const limit = MAX_MB;
     if (file.size > limit * 1024 * 1024)
       return setUpErr(`File too large. Max ${limit} MB.`);
@@ -871,8 +886,10 @@ export default function MeetingDetail() {
   if (!m) return <Loading />;
 
   const names = Object.fromEntries(m.participants.map((p) => [p.id, p.name]));
+  // the Team Lead, or the member who created this meeting
+  const canManage = isMgr || m.owner?.id === user.id;
   const canUpload =
-    isMgr &&
+    canManage &&
     !m.processing_cancel_requested &&
     ["DRAFT", "IN_PROGRESS", "FAILED", "REJECTED", "NORMALIZED"].includes(
       m.status,
@@ -887,7 +904,10 @@ export default function MeetingDetail() {
   const canReview = isMgr && ["PENDING_REVIEW", "REJECTED"].includes(m.status);
 
   return (
-    <div className="mt-team-ui mt-meeting-detail mx-auto max-w-6xl space-y-6 pb-10" style={{ "--team-accent": getTeamColor(user?.id, team?.id) }}>
+    <div
+      className="mt-team-ui mt-meeting-detail mx-auto max-w-6xl space-y-6 pb-10"
+      style={{ "--team-accent": getTeamColor(user?.id, team?.id) }}
+    >
       <Link
         to="/meetings"
         className="inline-flex items-center gap-2 text-sm font-medium text-blue-700 transition hover:text-blue-900"
@@ -1004,7 +1024,7 @@ export default function MeetingDetail() {
               </p>
             </div>
           </div>
-          {isMgr ? (
+          {canManage ? (
             <button
               type="button"
               disabled={starting || !mayStart}
@@ -1027,7 +1047,7 @@ export default function MeetingDetail() {
         </section>
       )}
 
-      {isScheduled && isMgr && (
+      {isScheduled && canManage && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1189,7 +1209,7 @@ export default function MeetingDetail() {
                   : "You can now select the correct recording and submit it again."}
               </p>
             </div>
-            {isMgr && (
+            {canManage && (
               <button
                 type="button"
                 disabled={m.processing_cancel_requested || uploading}
@@ -1222,8 +1242,8 @@ export default function MeetingDetail() {
                 Preparing your meeting notes
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Your recording is being organized into notes and next steps.
-                You can review everything when it is ready.
+                Your recording is being organized into notes and next steps. You
+                can review everything when it is ready.
               </p>
             </div>
           </div>
@@ -1238,7 +1258,9 @@ export default function MeetingDetail() {
             <button
               type="button"
               disabled={
-                !isMgr || stoppingProcessing || m.processing_cancel_requested
+                !canManage ||
+                stoppingProcessing ||
+                m.processing_cancel_requested
               }
               onClick={cancelProcessing}
               className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
@@ -1253,6 +1275,13 @@ export default function MeetingDetail() {
           </div>
           {processingStopError && <ErrorBox msg={processingStopError} />}
         </section>
+      )}
+
+      {!isMgr && canManage && m.status === "PENDING_REVIEW" && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          Sent to the Team Lead. Tasks are assigned after the Team Lead approves
+          them.
+        </p>
       )}
 
       {canReview && (
@@ -1271,168 +1300,182 @@ export default function MeetingDetail() {
         </div>
       )}
 
-      {isMgr && !isScheduled && (
-        <div className="mt-audio-studio"><Card title="Audio studio" icon={Mic2}>
-          {canUpload ? (
-            <div className="space-y-5">
-              <p className="text-sm text-slate-500">
-                {isPastMeeting
-                  ? "Upload the recording of your completed meeting to create a normalized transcript."
-                  : "Choose an existing recording or capture your meeting live. Your audio is submitted for transcription after upload."}
-              </p>
-              {!isPastMeeting && (
-                <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setAudioTab("upload")}
-                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition ${audioTab === "upload" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+      {canManage && !isScheduled && (
+        <div className="mt-audio-studio">
+          <Card title="Audio studio" icon={Mic2}>
+            {canUpload ? (
+              <div className="space-y-5">
+                <p className="text-sm text-slate-500">
+                  {isPastMeeting
+                    ? "Upload the recording of your completed meeting to create a normalized transcript."
+                    : "Choose an existing recording or capture your meeting live. Your audio is submitted for transcription after upload."}
+                </p>
+                {!isPastMeeting && (
+                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setAudioTab("upload")}
+                      className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition ${audioTab === "upload" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                      <CloudUpload size={17} /> Upload audio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAudioTab("record")}
+                      className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition ${audioTab === "record" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                      <Mic2 size={17} /> Record live
+                    </button>
+                  </div>
+                )}
+                {isPastMeeting || audioTab === "upload" ? (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (!uploading) setDragging(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      setDragging(false);
+                    }}
+                    onDrop={onDropAudio}
+                    className={`mt-audio-drop rounded-2xl border-2 border-dashed px-5 py-9 text-center transition ${dragging ? "mt-audio-drop-active border-blue-500 bg-blue-50" : "border-blue-200 bg-slate-50/70 hover:bg-blue-50/40"}`}
                   >
-                    <CloudUpload size={17} /> Upload audio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAudioTab("record")}
-                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition ${audioTab === "record" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-                  >
-                    <Mic2 size={17} /> Record live
-                  </button>
-                </div>
-              )}
-              {isPastMeeting || audioTab === "upload" ? (
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (!uploading) setDragging(true);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    setDragging(false);
-                  }}
-                  onDrop={onDropAudio}
-                  className={`mt-audio-drop rounded-2xl border-2 border-dashed px-5 py-9 text-center transition ${dragging ? "mt-audio-drop-active border-blue-500 bg-blue-50" : "border-blue-200 bg-slate-50/70 hover:bg-blue-50/40"}`}
-                >
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
-                    <FileAudio2 size={27} />
-                  </div>
-                  <h3 className="font-semibold text-slate-900">
-                    Drop your meeting audio here
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    or browse files on your device
-                  </p>
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={() => fileRef.current?.click()}
-                    className="mt-4 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:opacity-50"
-                  >
-                    Choose audio file
-                  </button>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept={ALLOWED.join(",")}
-                    disabled={uploading}
-                    onChange={(e) => upload(e.target.files?.[0])}
-                    className="hidden"
-                  />
-                  <p className="mt-4 text-xs text-slate-400">
-                    MP3, WAV, M4A, OGG or WEBM · Maximum {MAX_MB} MB
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-audio-record-panel rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/70 to-white p-6 text-center">
-                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                    <Mic2 size={26} />
-                  </div>
-                  <h3 className="font-semibold text-slate-900">
-                    Capture your conversation
-                  </h3>
-                  <div className="mt-recording-ambient" aria-hidden="true">{Array.from({length:34},(_,i)=><span key={i} style={{"--i":i,"--h":`${7+Math.round(22*Math.abs(Math.sin(i*.69)))}px`}} />)}</div>
-                  <p className="mb-5 mt-1 text-sm text-slate-500">
-                    Use the controls below to record and finish your audio.
-                  </p>
-                  <div className="flex justify-center">
-                    <Recorder disabled={uploading} onRecorded={upload} />
-                  </div>
-                  <p className="mt-4 text-xs text-slate-400">
-                    Microphone access may require browser permission.
-                  </p>
-                </div>
-              )}
-              {uploading && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-                  <div className="mb-2 flex items-center justify-between gap-3 text-sm">
-                    <span className="truncate font-medium text-slate-800">
-                      {uploadName}
-                    </span>
-                    <span className="font-semibold text-blue-700">
-                      {uploadPercent}%
-                    </span>
-                  </div>
-                  <div className="mt-audio-progress h-2 overflow-hidden rounded-full bg-blue-100">
-                    <div
-                      className="mt-audio-progress-fill h-full rounded-full bg-blue-600 transition-all duration-300"
-                      style={{ width: `${uploadPercent}%` }}
-                    />
-                  </div>
-                  <div className="mt-3 flex items-center justify-between gap-3">
-                    <p className="text-xs text-slate-500">
-                      Uploading to the server…
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
+                      <FileAudio2 size={27} />
+                    </div>
+                    <h3 className="font-semibold text-slate-900">
+                      Drop your meeting audio here
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      or browse files on your device
                     </p>
                     <button
                       type="button"
-                      onClick={cancelUpload}
-                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      disabled={uploading}
+                      onClick={() => fileRef.current?.click()}
+                      className="mt-4 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:opacity-50"
                     >
-                      <X size={14} /> Cancel upload
+                      Choose audio file
                     </button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept={ALLOWED.join(",")}
+                      disabled={uploading}
+                      onChange={(e) => upload(e.target.files?.[0])}
+                      className="hidden"
+                    />
+                    <p className="mt-4 text-xs text-slate-400">
+                      MP3, WAV, M4A, OGG or WEBM · Maximum {MAX_MB} MB
+                    </p>
                   </div>
-                </div>
-              )}
-              {uploadNotice && (
-                <p
-                  role="status"
-                  className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800"
-                >
-                  {uploadNotice}
-                </p>
-              )}
-              <ErrorBox msg={upErr} />
-            </div>
-          ) : (
-            <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <span className="rounded-lg bg-white p-2 text-blue-600">
-                <CheckCircle2 size={20} />
-              </span>
-              <div>
-                <p className="font-medium text-slate-800">
-                  {m.processing_cancel_requested
-                    ? "Preparing for resubmission"
-                    : m.has_audio
-                      ? "Audio submitted"
-                      : "Audio upload unavailable"}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">
-                  {m.status === "PROCESSING"
-                    ? "Your recording is being processed. New uploads are disabled until the meeting changes status."
-                    : m.processing_cancel_requested
-                      ? "Cancelling the previous run. Uploading is available after cleanup finishes."
-                      : "Uploading is available after the meeting starts, or for draft, failed, rejected, and normalized meetings."}
-                </p>
+                ) : (
+                  <div className="mt-audio-record-panel rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/70 to-white p-6 text-center">
+                    <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                      <Mic2 size={26} />
+                    </div>
+                    <h3 className="font-semibold text-slate-900">
+                      Capture your conversation
+                    </h3>
+                    <div className="mt-recording-ambient" aria-hidden="true">
+                      {Array.from({ length: 34 }, (_, i) => (
+                        <span
+                          key={i}
+                          style={{
+                            "--i": i,
+                            "--h": `${7 + Math.round(22 * Math.abs(Math.sin(i * 0.69)))}px`,
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <p className="mb-5 mt-1 text-sm text-slate-500">
+                      Use the controls below to record and finish your audio.
+                    </p>
+                    <div className="flex justify-center">
+                      <Recorder disabled={uploading} onRecorded={upload} />
+                    </div>
+                    <p className="mt-4 text-xs text-slate-400">
+                      Microphone access may require browser permission.
+                    </p>
+                  </div>
+                )}
+                {uploading && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                    <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                      <span className="truncate font-medium text-slate-800">
+                        {uploadName}
+                      </span>
+                      <span className="font-semibold text-blue-700">
+                        {uploadPercent}%
+                      </span>
+                    </div>
+                    <div className="mt-audio-progress h-2 overflow-hidden rounded-full bg-blue-100">
+                      <div
+                        className="mt-audio-progress-fill h-full rounded-full bg-blue-600 transition-all duration-300"
+                        style={{ width: `${uploadPercent}%` }}
+                      />
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <p className="text-xs text-slate-500">
+                        Uploading to the server…
+                      </p>
+                      <button
+                        type="button"
+                        onClick={cancelUpload}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <X size={14} /> Cancel upload
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {uploadNotice && (
+                  <p
+                    role="status"
+                    className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800"
+                  >
+                    {uploadNotice}
+                  </p>
+                )}
+                <ErrorBox msg={upErr} />
               </div>
-            </div>
-          )}
-        </Card></div>
+            ) : (
+              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <span className="rounded-lg bg-white p-2 text-blue-600">
+                  <CheckCircle2 size={20} />
+                </span>
+                <div>
+                  <p className="font-medium text-slate-800">
+                    {m.processing_cancel_requested
+                      ? "Preparing for resubmission"
+                      : m.has_audio
+                        ? "Audio submitted"
+                        : "Audio upload unavailable"}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {m.status === "PROCESSING"
+                      ? "Your recording is being processed. New uploads are disabled until the meeting changes status."
+                      : m.processing_cancel_requested
+                        ? "Cancelling the previous run. Uploading is available after cleanup finishes."
+                        : "Uploading is available after the meeting starts, or for draft, failed, rejected, and normalized meetings."}
+                  </p>
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
       )}
 
       {!isScheduled && m.status !== "CANCELLED" && (
         <>
-          {m.has_audio && m.status !== "PROCESSING" && (isMgr || !m.is_confidential) && (
-            <Card title="Meeting recording" icon={FileAudio2}>
-              <RecordingPlayer meetingId={id} title={m.title} />
-            </Card>
-          )}
+          {m.has_audio &&
+            m.status !== "PROCESSING" &&
+            (canManage || !m.is_confidential) && (
+              <Card title="Meeting recording" icon={FileAudio2}>
+                <RecordingPlayer meetingId={id} title={m.title} />
+              </Card>
+            )}
           <Card title="Transcript" icon={FileText}>
             {!tr && (
               <button
@@ -1449,7 +1492,9 @@ export default function MeetingDetail() {
             {tr?.available && (
               <div className="mt-meeting-readable-transcript rounded-xl border border-slate-200 bg-slate-50/60 px-5 py-4 sm:px-6">
                 <p className="whitespace-pre-wrap break-words text-[15px] leading-8 text-slate-800">
-                  {tr.normalized || tr.original || 'Transcript is not available.'}
+                  {tr.normalized ||
+                    tr.original ||
+                    "Transcript is not available."}
                 </p>
               </div>
             )}
