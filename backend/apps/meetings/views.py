@@ -62,8 +62,14 @@ class MeetingViewSet(viewsets.ModelViewSet):
         return [IsTeamMember()]
 
     def _require_organizer(self, m):
-        if m.manager_id != self.request.user.id:
-            raise PermissionDenied("Only the person who created this meeting can do this.")
+        if not _can_manage(self.request, m):
+            raise PermissionDenied("Only the meeting organizer or the Team Lead can do this.")
+
+    def _locked_meeting(self):
+        """Permission-checked meeting, locked for update. Call inside a transaction."""
+        m = self.get_object()
+        self._require_organizer(m)
+        return Meeting.objects.select_for_update().get(pk=m.pk)
 
     def get_queryset(self):
         u, mem = self.request.user, get_team_membership(self.request)
@@ -111,7 +117,7 @@ class MeetingViewSet(viewsets.ModelViewSet):
     def start(self, request, pk=None):
         # A scheduled meeting may start on time or late, never early.
         with transaction.atomic():
-            m = Meeting.objects.select_for_update().get(pk=pk, manager=request.user, team=get_team_membership(request).team)
+            m = self._locked_meeting()
             if m.status != Meeting.Status.SCHEDULED:
                 raise ValidationError("Only scheduled meetings can be started.")
             if timezone.now() < m.scheduled_at:
@@ -125,7 +131,7 @@ class MeetingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         with transaction.atomic():
-            m = Meeting.objects.select_for_update().get(pk=pk, manager=request.user, team=get_team_membership(request).team)
+            m = self._locked_meeting()
             if m.status != Meeting.Status.SCHEDULED:
                 raise ValidationError("Only meetings that have not started can be cancelled.")
             m.status = Meeting.Status.CANCELLED
@@ -210,7 +216,7 @@ class MeetingViewSet(viewsets.ModelViewSet):
         # Cooperative cancel. Existing blocking Whisper calls cannot be force-killed.
         # The worker checks this flag after every stage and before publishing results.
         with transaction.atomic():
-            m = Meeting.objects.select_for_update().get(pk=pk, manager=request.user, team=get_team_membership(request).team)
+            m = self._locked_meeting()
             if m.status != Meeting.Status.PROCESSING:
                 raise ValidationError("This meeting is not currently processing.")
             # The meeting stops showing PROCESSING immediately. Keep the cancellation
@@ -254,29 +260,6 @@ class MeetingViewSet(viewsets.ModelViewSet):
             qs = qs.filter(status="APPROVED")
         o = qs.first()
         return Response(OutputSerializer(o).data if o else None)
-
-    def get_permissions(self):
-        return [IsTeamMember()]
-
-    def _require_organizer(self, m):
-        if m.manager_id != self.request.user.id:
-            raise PermissionDenied("Only the person who created this meeting can do this.")
-
-    def get_queryset(self):
-        u, mem = self.request.user, get_team_membership(self.request)
-        qs = Meeting.objects.filter(team=mem.team)
-        if mem.role != "LEAD":
-            qs = qs.filter(Q(manager=u) | Q(participants=u))
-        q, st = self.request.query_params.get("q"), self.request.query_params.get("status")
-        if q:
-            qs = qs.filter(title__icontains=q)
-        if st:
-            qs = qs.filter(status=st)
-        return qs.distinct()
-
-    def perform_create(self, s):
-        m = s.save(team=get_team_membership(self.request).team)
-        audit(self.request.user, "MEETING_CREATED", m)
 
 
 class OutputViewSet(viewsets.GenericViewSet):
