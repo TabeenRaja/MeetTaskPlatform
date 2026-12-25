@@ -130,11 +130,10 @@ class OutputSerializer(serializers.ModelSerializer):
 
    
     def validate_action_items(self, items):
-        valid = set(self.instance.meeting.links.values_list("user_id", flat=True))
-        valid.add(self.instance.meeting.manager_id)   # the meeting owner may own tasks said as "I will…"
-        request = self.context.get("request")
-        if request:
-            valid.add(request.user.id)                # "Assign to myself", e.g. a lead who was not in the meeting
+        meeting = self.instance.meeting
+        valid = set(TeamMembership.objects.filter(team_id=meeting.team_id, user__is_active=True)
+                    .values_list("user_id", flat=True))
+        valid.add(meeting.manager_id)
         out = []
         for i, it in enumerate(items, 1):
             try:
@@ -154,7 +153,7 @@ class OutputSerializer(serializers.ModelSerializer):
             except (TypeError, ValueError):
                 raise serializers.ValidationError(f"Action item {i}: invalid assignee.")
             if aid is not None and aid not in valid:
-                raise serializers.ValidationError(f"Action item {i}: assignee must be a participant, the meeting creator or yourself.")
+                raise serializers.ValidationError(f"Action item {i}: assignee must be a member of this team.")
             base.update(assignee_id=aid, discard=bool(it.get("discard", False)),
                         proof_required=bool(it.get("proof_required", False)))
             base["needs_review"] = aid is None or not base["deadline"] or base["confidence"] == "LOW"
@@ -172,12 +171,9 @@ class OutputSerializer(serializers.ModelSerializer):
         owner = instance.meeting.manager
         participants.setdefault(owner.id, owner)   # the meeting owner may own tasks even if not listed as a participant
 
-        # Assignees outside the meeting (a lead who assigned a task to themself) still need a name.
-        missing = {
-            int(item["assignee_id"]) for item in data.get("action_items", [])
-            if str(item.get("assignee_id") or "").isdigit() and int(item["assignee_id"]) not in participants
-        }
-        participants.update(User.objects.in_bulk(missing))
+        # Any team member can be assigned, so their names are needed too.
+        for row in TeamMembership.objects.filter(team_id=instance.meeting.team_id).select_related("user"):
+            participants.setdefault(row.user_id, row.user)
 
         # Add employee names to the API response.
         for item in data.get("action_items", []):
