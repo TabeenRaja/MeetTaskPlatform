@@ -1,6 +1,6 @@
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from apps.accounts.models import User
+from apps.accounts.models import TeamMembership
 from apps.core.services import audit, notify
 from apps.tasks.models import Task, TaskEvent
 
@@ -9,9 +9,11 @@ def resolve_assignee(val, team):
     if val in (None, ""):
         return None
     try:
-        return User.objects.get(pk=int(val), is_active=True, team_memberships__team=team)
-    except (User.DoesNotExist, ValueError, TypeError):
+        return TeamMembership.objects.select_related("user").get(
+            team=team, user_id=int(val), user__is_active=True).user
+    except (TeamMembership.DoesNotExist, ValueError, TypeError):
         raise ValidationError({"assignee_id": "Choose an active member of this team."})
+
 
 def sync_task(item, assignee, actor):
     """Create the task on first assignment, or push edits and reassignment to the existing task."""

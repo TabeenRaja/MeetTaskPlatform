@@ -2,7 +2,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from apps.accounts.team_context import IsTeamLead, IsTeamMember, get_team_membership
 from apps.core.services import audit
@@ -21,16 +21,15 @@ class ProjectViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_permissions(self):
-        # every team member may list projects (the new-meeting form needs it); only the Team Lead manages them
-        if self.action == "list":
-            return [IsTeamMember()]
-        return [IsTeamLead()]
+        # Every member can list the team's projects (the meeting form needs it). The rest is Team Lead only.
+        return [IsTeamMember()] if self.action == "list" else [IsTeamLead()]
 
     def get_serializer_class(self):
         return ProjectDetailSerializer if self.action == "retrieve" else ProjectSerializer
 
     def get_queryset(self):
-        qs = Project.objects.filter(team=get_team_membership(self.request).team).prefetch_related(
+        team = get_team_membership(self.request).team
+        qs = Project.objects.filter(team=team).prefetch_related(
             Prefetch("tasks", queryset=Task.objects.select_related("assignee", "meeting", "project", "approved_by")),
             "backlog__task", "meetings")
         st = self.request.query_params.get("status")
@@ -62,9 +61,8 @@ class BacklogViewSet(viewsets.GenericViewSet):
     serializer_class = BacklogSerializer
 
     def get_queryset(self):
-        return BacklogItem.objects.filter(
-            project__team=get_team_membership(self.request).team
-        ).select_related("project", "task__assignee")
+        team = get_team_membership(self.request).team
+        return BacklogItem.objects.filter(project__team=team).select_related("project", "task__assignee")
 
     def partial_update(self, request, pk=None):
         item = self.get_object()
