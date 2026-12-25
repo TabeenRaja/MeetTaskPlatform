@@ -1,6 +1,7 @@
 import mimetypes
 import os
-from apps.accounts.team_context import get_team_membership
+from apps.accounts.team_context import get_team_membership, is_team_lead
+from apps.accounts.models import TeamMembership
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
@@ -51,6 +52,11 @@ def _check_files(files):
             raise ValidationError(f"'{os.path.basename(f.name)}' is too large. Max {settings.MAX_PROOF_MB} MB per file.")
 
 
+def _is_lead(task, user):
+    team = task.team
+    return bool(team and is_team_lead(user, team.pk))
+
+
 def _is_owner(task, user):
     """True when the user is the manager of the task's meeting or project."""
     if task.meeting_id:
@@ -67,7 +73,7 @@ def _require_assignee(task, user, message):
 
 def _require_reviewer(task, user, message):
     """Reviewing proof needs both: owning the task and holding the tasks.review permission."""
-    if not (_is_owner(task, user) and user.has_access("tasks.review")):
+    if not (_is_lead(task, user) or (_is_owner(task, user) and user.has_access("tasks.review"))):
         raise PermissionDenied(message)
 
 
@@ -147,7 +153,7 @@ class TaskViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Updat
             raise PermissionDenied("Only the assigned employee can change task status.")
         if set(data.keys()) - EMPLOYEE_FIELDS:
             # Editing anything besides status (deadline, priority, assignee...) is a manager action.
-            if not (_is_owner(task, u) and u.has_access("tasks.assign")):
+            if not (_is_lead(task, u) or (_is_owner(task, u) and u.has_access("tasks.assign"))):
                 raise PermissionDenied("You do not have permission to edit this task.")
         if "status" in data:
             new_status = data.get("status")
@@ -167,10 +173,11 @@ class TaskViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Updat
             if task.status == "IN_REVIEW":
                 raise ValidationError("This task is waiting for proof review. Approve it or ask for changes before reassigning.")
             if task.meeting_id:
-                if not task.meeting.links.filter(user=new_assignee).exists():
-                    raise ValidationError("Assignee must be a participant of the meeting.")
-            elif new_assignee.role != "EMPLOYEE" or not new_assignee.is_active:
-                raise ValidationError("Assignee must be an active employee.")
+                allowed = {task.meeting.manager_id, u.id}  # the meeting creator, or "assign to myself"
+                if new_assignee.id not in allowed and not task.meeting.links.filter(user=new_assignee).exists():
+                    raise ValidationError("Assignee must be a participant, the meeting creator or yourself.")
+            elif not new_assignee.is_active or not TeamMembership.objects.filter(team=task.team, user=new_assignee).exists():
+                raise ValidationError("Assignee must be an active member of this team.")
         t = s.save()
         if t.status != old_status:
             t.completed_at = timezone.now() if t.status == "DONE" else None
