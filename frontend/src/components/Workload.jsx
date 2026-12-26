@@ -54,7 +54,10 @@ function Chip({ tone = 'slate', children }) {
 }
 
 // extra: tasks about to be added that the server does not know about yet (for example the rest of an unapproved draft).
-export default function WorkloadHint({ data, userId, people, extra = 0 }) {
+// extraFor(id): tasks of the unapproved draft that would go to that person, so suggestions count them too.
+// selfId: the reviewer (the Team Lead), marked "(you)" in the list. Up to 3 lighter people are listed, lightest first.
+export default function WorkloadHint({ data, userId, people, extra = 0, extraFor, selfId }) {
+  const extraOf = (id) => (extraFor ? extraFor(id) : 0)
   const w = data?.people?.[String(userId)]
   if (!userId || !w) return null
   const lim = data.limits
@@ -76,13 +79,13 @@ export default function WorkloadHint({ data, userId, people, extra = 0 }) {
     )
   }
 
-  const best = people
-    .filter((p) => Number(p.id) !== Number(userId) && data.people[String(p.id)] && !isBusy(data, p.id))
+  const options = people
+    .filter((p) => Number(p.id) !== Number(userId) && data.people[String(p.id)] && !isBusy(data, p.id, extraOf(p.id)))
     .sort((a, b) => {
       const x = data.people[String(a.id)], y = data.people[String(b.id)]
-      return x.overdue - y.overdue || x.open - y.open
-    })[0]
-  const b = best && data.people[String(best.id)]
+      return x.overdue - y.overdue || (x.open + extraOf(a.id)) - (y.open + extraOf(b.id))
+    })
+    .slice(0, 3)
 
   return (
     <div role="alert" className="mt-2 overflow-hidden rounded-xl border border-amber-200 bg-amber-50/60 shadow-sm">
@@ -111,13 +114,22 @@ export default function WorkloadHint({ data, userId, people, extra = 0 }) {
             <Bar value={total} max={lim.max_open} tone="bad" />
           </div>
 
-          {best && (
-            <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-900 ring-1 ring-inset ring-emerald-200">
-              <UserCheck size={14} className="shrink-0 text-emerald-600" />
-              <span className="min-w-0">
-                Lighter option: <strong className="font-semibold">{best.name}</strong>
-                <span className="text-emerald-700"> · {b.open} open{b.overdue ? `, ${b.overdue} overdue` : ''}</span>
-              </span>
+          {options.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold text-emerald-800">Lighter {options.length === 1 ? 'option' : 'options'}</p>
+              {options.map((o) => {
+                const ob = data.people[String(o.id)]
+                return (
+                  <div key={o.id} className="flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-900 ring-1 ring-inset ring-emerald-200">
+                    <UserCheck size={14} className="shrink-0 text-emerald-600" />
+                    <span className="min-w-0">
+                      <strong className="font-semibold">{o.name}</strong>
+                      {Number(o.id) === Number(selfId) ? ' (you)' : ''}
+                      <span className="text-emerald-700"> · {ob.open + extraOf(o.id)} open{ob.overdue ? `, ${ob.overdue} overdue` : ''}</span>
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           )}
           <p className="text-[11px] text-slate-400">This is only a warning. You can still assign the task.</p>
