@@ -78,3 +78,9 @@
 .mt-auth .mt-auth-eyebrow,.mt-auth .mt-nav-link{color:#205C99}
 .mt-auth .mt-auth-input:focus{border-color:#205C99;box-shadow:0 0 0 4px rgba(32,92,153,.12)}
 .mt-auth .mt-auth-note svg{color:#205C99}
+/* Edge and Chrome on Windows add their own "reveal password" eye inside password fields.
+   MeetTask draws its own eye button, so hide the browser's one (otherwise two eyes show). */
+.mt-auth-input[type="password"]:has(+ .mt-password-toggle)::-ms-reveal,
+.mt-auth-input[type="password"]:has(+ .mt-password-toggle)::-ms-clear {
+  display: none !important;
+}
