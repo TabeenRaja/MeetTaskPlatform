@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { api, errMsg } from "../api";
 import { useAuth } from "../auth";
+import WorkloadHint, { isBusy, useWorkload } from "../components/Workload";
 import {
   Badge,
   Btn,
@@ -92,6 +93,9 @@ export default function Review() {
     load();
   }, [load]);
 
+  // Open-task counts for everyone who can be assigned. Hooks must run before the early returns below.
+  const wl = useWorkload([user?.id, m?.owner?.id, ...teamMembers.map((p) => p.id)]);
+
   if (!m) return err ? <ErrorBox msg={err} /> : <Loading />;
   if (!out || !d) {
     return (
@@ -124,6 +128,21 @@ export default function Review() {
     ...(m.owner && !ownerListed ? [{ ...m.owner, is_owner: true }] : []),
     ...others.map((p) => ({ ...p, is_owner: p.id === ownerId })),
   ];
+
+  // Tasks in THIS draft that would go to one person. The server only knows tasks that already exist,
+  // so these are added on top when deciding whether someone is overloaded.
+  const draftCount = (uid) =>
+    uid == null
+      ? 0
+      : active.filter((a) => String(a.assignee_id) === String(uid)).length;
+  // "Myself" is shown with the real name inside the warning.
+  const myName = user?.name || user?.full_name || user?.username || "You";
+  const warnPeople = assignees.map((p) =>
+    p.id === user.id ? { ...p, name: myName } : p,
+  );
+  const busyIds = [
+    ...new Set(active.map((a) => a.assignee_id).filter((v) => v != null)),
+  ].filter((uid) => isBusy(wl, uid, draftCount(uid)));
 
   const payload = () => ({
     summary: d.summary,
@@ -449,6 +468,21 @@ export default function Review() {
           </div>
         </section>
       </div>
+      {editable && wl && busyIds.length > 0 && (
+        <Notice
+          tone="amber"
+          msg={`Heavy workload: ${busyIds
+            .map((uid) => {
+              const nm =
+                warnPeople.find((p) => String(p.id) === String(uid))?.name ||
+                "Someone";
+              const open = (wl.people?.[String(uid)]?.open || 0) + draftCount(uid);
+              return `${nm} would have ${open} open tasks after approval (limit ${wl.limits.max_open})`;
+            })
+            .join("; ")}. Consider giving some of these tasks to someone else.`}
+        />
+      )}
+
       <Card title={`Action items (${active.length} active)`}>
         {d.items.length === 0 && (
           <Empty text="No action items were extracted." />
@@ -613,6 +647,17 @@ export default function Review() {
                               </option>
                             ))}
                           </select>
+
+                          {editable && !a.discard && (
+                            <WorkloadHint
+                              data={wl}
+                              userId={a.assignee_id}
+                              people={warnPeople}
+                              extra={draftCount(a.assignee_id)}
+                              extraFor={draftCount}
+                              selfId={user.id}
+                            />
+                          )}
                         </div>
 
                         {/* DEADLINE */}
