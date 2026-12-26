@@ -135,7 +135,7 @@ DEADLINE_RX = re.compile(
     r"(?P<lead>\b(?:by|before|until|till|on|due|for|this|next|coming|within|in|no later than|latest by|"
     r"first thing|at the latest)\b\s+)?"
     r"(?P<core>(?<![A-Za-z0-9])(?:"
-    r"(?:end of (?:the\s+)?day|eod|cob|close of business)\s+(?:on\s+)?(?:(?:this|next|coming)\s+)?" + WEEKDAY_RX +
+    r"(?:end of (?:the\s+)?day|eod|cob|close of business)\s+(?:on\s+)?(?:tomorrow|(?:(?:this|next|coming)\s+)?" + WEEKDAY_RX + r")" +
     r"|(?:the\s+)?end of (?:the\s+)?(?:(?:this|next|the)\s+)?(?:day|week|month|year|today|business day)"
     r"|\bcob\b|\beod\b|\beow\b|\bclose of business\b|\bend of day\b|\bnoon\b|\bmidday\b"
     r"|(?:the\s+)?day after tomorrow|tomorrow(?:\s+(?:morning|afternoon|evening|night))?|today|tonight"
@@ -192,7 +192,7 @@ def resolve_date(lead, core, base):
             return base, ""
         days = n * (1 if unit.startswith("day") else 7 if unit.startswith("week") else 30)
         return base + timedelta(days=days), "" if unit.startswith("day") else f"'{n} {unit}' counted from the meeting date."
-    m = re.match(r"(?:end of (?:the )?day|eod|cob|close of business) (?:on )?((?:(?:this|next|coming) )?" + WEEKDAY_RX + r")$", low)
+    m = re.match(r"(?:end of (?:the )?day|eod|cob|close of business) (?:on )?(tomorrow|(?:(?:this|next|coming) )?" + WEEKDAY_RX + r")$", low)
     if m:
         low = m.group(1)                                          # "end of day Friday" means Friday
     if low in ("eod", "end of day", "end of the day", "end of today", "cob", "close of business",
@@ -627,15 +627,7 @@ class Extractor:
                 if not any(c.dep_ == "aux" and c.lower_ == "to" for c in v.children):
                     continue
                 lem = h.lemma_.lower()
-                if lem == "suppose":
-                    # Accept present obligations such as "you are supposed to submit".
-                    if h.lower_ != "supposed" or not any(
-                        child.lower_ in {"am", "is", "are"}
-                        and child.dep_ in {"aux", "auxpass", "cop"}
-                        for child in h.children
-                    ):
-                        continue
-                elif h.tag_ in ("VBD", "VBN") and lem not in ("agree", "promise", "commit", "volunteer", "offer", "ask",
+                if h.tag_ in ("VBD", "VBN") and lem not in ("agree", "promise", "commit", "volunteer", "offer", "ask",
                                                            "tell", "request", "remind", "require"):
                     continue                                   # "had to", "wanted to", "needed to": past, not a task
                 if h.dep_ == "aux" or lem == "responsible":
@@ -1641,6 +1633,70 @@ def agent_exists(v):
 # ----------------------------------------------------------------------------------------------
 # Public API
 # ----------------------------------------------------------------------------------------------
+DONE_RX = re.compile(r"\b(?:and|but)\s+(?:he|she|they|it)\s+(?:did|has|had|already)\b|\balready\s+(?:did|done|sent|finished)\b", re.I)
+SPEECH_REWRITES = [
+    (re.compile(r"\bgonna\b", re.I), "going to"), (re.compile(r"\bwanna\b", re.I), "want to"),
+    (re.compile(r"\bgotta\b", re.I), "have to"),
+    # tag question: "you're going to do X, right?" is a plan, not a question
+    (re.compile(r",?\s+(?:right|yeah|ok|okay|correct)\s*\?\s*$", re.I), "."),
+    # "Ali you're going to ..." (no comma) -> "Ali, you're going to ..."
+    (re.compile(r"(?<![\w'])([A-Z][a-z]{2,})\s+(?=(?:you(?:'re| are| will| can| could)|please)\b)"), r"\1, "),
+    # reported promise: "Bilal said he'd write it" -> "Bilal will write it"
+    (_REPORTED_RX := re.compile(r"\b([A-Z][a-z]+)\s+(?:said|says|mentioned|promised|told us)\s+(?:that\s+)?(?:he|she|they)(?:'d|'ll| would| will)\s+"), r"\1 will "),
+    # polite request: "it would be good if you could draft X" -> "please draft X"
+    (re.compile(r"(?:i think\s+)?it would be (?:good|great|helpful|useful|nice|better) if you could\s+", re.I), "please "),
+    # "what we need is for Usman to go through X" -> "Usman will go through X"
+    (re.compile(r"\b(?:what (?:we|i) need is|we need|i(?:'d| would) like|i want) for ([A-Z][a-z]+) to\s+"), r"\1 will "),
+    # "you said you were going to X, so please do that by Friday" -> "please X by Friday"
+    (re.compile(r"\byou (?:said|mentioned|told us) (?:you(?:'d| would)|you were going to|you(?:'re| are) going to)\s+(.+?),?\s+so please do (?:that|it)\s*(.*)$", re.I), r"please \1 \2"),
+    # an order to the whole group: "everyone update your timesheets"
+    (re.compile(r"\b(everyone|everybody),?\s+(?:please\s+)?(?=(?:update|send|submit|read|review|check|complete|fill|share|finish|sign)\b)", re.I), r"\1 should "),
+    # "We agreed to postpone the launch." is a decision for the minutes, not a task
+    (re.compile(r"(?:^|(?<=[.!?]\s))We\s+(?:all\s+)?(?:have\s+)?(?:agreed|decided)\s+to\b[^.!?]*[.!?]?", re.I), ""),
+    # a wish behind a condition is not a commitment: "If we get more time, Amna could add dark mode."
+    (re.compile(r"(?:^|(?<=[.!?]\s))If\b[^.!?]*?,\s*[A-Za-z']+(?:\s[A-Za-z']+)?\s+(?:could|might|may|would)\b[^.!?]*[.!?]?", re.I), ""),
+]
+
+
+def speech_rewrite(text):
+    """Turn common spoken shapes into the plain 'NAME will ...' / 'please ...' shapes the rules understand."""
+    t = text or ""
+    done = DONE_RX.search(t) is not None        # "Ali said he'd send it, and he did": reported, already finished
+    for rx, rep in SPEECH_REWRITES:
+        if done and rx is _REPORTED_RX:
+            continue
+        t = rx.sub(rep, t)
+    return t
+
+
+_REPEAT_STOP = {"the", "a", "an", "to", "of", "on", "for", "and", "this", "that", "my", "our", "his", "her", "their"}
+
+
+def _title_words(title):
+    return {w for w in re.findall(r"[a-z]+", (title or "").lower().replace("'s", "")) if w not in _REPEAT_STOP}
+
+
+def _drop_repeats(items):
+    """Same owner, same deadline, same starting verb and one title inside the other = one task said twice
+    (for example a question and then the "Yes, I'll review it" answer). The fuller title is kept."""
+    keep = []
+    for it in items:
+        words = _title_words(it.get("title"))
+        dup = None
+        for k in keep:
+            kw = _title_words(k.get("title"))
+            if (k.get("assignee_id") == it.get("assignee_id") and k.get("deadline") == it.get("deadline")
+                    and (it.get("title") or "").split()[:1] == (k.get("title") or "").split()[:1]
+                    and words and kw and (words <= kw or kw <= words)):
+                dup = k
+                break
+        if dup is None:
+            keep.append(it)
+        elif len(words) > len(_title_words(dup.get("title"))):
+            keep[keep.index(dup)] = it
+    return keep
+
+
 def extract_action_items(sentences, people, meeting_date=None):
     """sentences: list of strings (or one big string). people: list from people_from_users().
     meeting_date: date/datetime/ISO string; deadlines are resolved relative to it. Returns list of dicts."""
@@ -1656,12 +1712,12 @@ def extract_action_items(sentences, people, meeting_date=None):
         ex = Extractor(people, base)
         if isinstance(sentences, str):
             nlp = ex.nlp
-            sentences = [s.text.strip() for s in nlp(ex.split_runon(ex.retract(sentences))).sents if s.text.strip()]
+            sentences = [s.text.strip() for s in nlp(ex.split_runon(ex.retract(speech_rewrite(sentences)))).sents if s.text.strip()]
         for s in list(sentences)[:MAX_SENTENCES]:
             if isinstance(s, dict):
                 s = s.get("text", "")
             if s and str(s).strip():
-                for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])", ex.split_runon(ex.retract(str(s)))):
+                for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])", ex.split_runon(ex.retract(speech_rewrite(str(s))))):
                     if part.strip():
                         ex.feed(part)
-        return ex.finish()
+        return _drop_repeats(ex.finish())
